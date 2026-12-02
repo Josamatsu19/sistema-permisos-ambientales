@@ -19,8 +19,9 @@ pipeline {
             steps {
                 dir('backend') {
                     echo 'Instalando paquetes Node.js (Express, MySQL2, Helmet, Rate-Limit, Newman)...'
-                    sh '''
-                        npm install
+                    bat '''
+                        @echo off
+                        call npm install || exit /b 1
                     '''
                 }
             }
@@ -30,20 +31,22 @@ pipeline {
             steps {
                 dir('backend') {
                     echo 'Validando sintaxis de los 12 módulos del backend (npm run lint)...'
-                    sh '''
-                        npm run lint
+                    bat '''
+                        @echo off
+                        call npm run lint || exit /b 1
                     '''
                 }
                 dir('frontend/js') {
                     echo 'Validando sintaxis de los 7 módulos JavaScript del frontend (Sprint 8)...'
-                    sh '''
-                        node --check theme-init.js
-                        node --check ui.js
-                        node --check login.js
-                        node --check registro.js
-                        node --check dashboard.js
-                        node --check crear-solicitud.js
-                        node --check editar-solicitud.js
+                    bat '''
+                        @echo off
+                        node --check theme-init.js || exit /b 1
+                        node --check ui.js || exit /b 1
+                        node --check login.js || exit /b 1
+                        node --check registro.js || exit /b 1
+                        node --check dashboard.js || exit /b 1
+                        node --check crear-solicitud.js || exit /b 1
+                        node --check editar-solicitud.js || exit /b 1
                     '''
                 }
             }
@@ -52,15 +55,18 @@ pipeline {
         stage('4. Verificación de Artefactos SecOps y UI/UX (Sprint 8)') {
             steps {
                 echo 'Verificando artefactos de seguridad, colección Postman y sistema de diseño Sprint 8...'
-                sh '''
-                    test -f seguridad/run-nmap-inicial.sh
-                    test -f seguridad/REPORTE_SEGURIDAD_SPRINT6.md
-                    test -f seguridad/REPORTE_SEGURIDAD_FINAL_SPRINT7.md
-                    test -f postman/sistema-permisos-ambientales.postman_collection.json
-                    test -f frontend/css/styles.css
-                    test -f frontend/js/theme-init.js
-                    test -f frontend/js/ui.js
-                    test ! -f backend/controllers/requestController.js
+                bat '''
+                    @echo off
+                    if not exist "seguridad\\run-nmap-inicial.bat" (echo ERROR: Falta seguridad\\run-nmap-inicial.bat & exit /b 1)
+                    if not exist "seguridad\\run-nmap-inicial.sh" (echo ERROR: Falta seguridad\\run-nmap-inicial.sh & exit /b 1)
+                    if not exist "seguridad\\REPORTE_SEGURIDAD_SPRINT6.md" (echo ERROR: Falta seguridad\\REPORTE_SEGURIDAD_SPRINT6.md & exit /b 1)
+                    if not exist "seguridad\\REPORTE_SEGURIDAD_FINAL_SPRINT7.md" (echo ERROR: Falta seguridad\\REPORTE_SEGURIDAD_FINAL_SPRINT7.md & exit /b 1)
+                    if not exist "postman\\sistema-permisos-ambientales.postman_collection.json" (echo ERROR: Falta coleccion Postman & exit /b 1)
+                    if not exist "frontend\\css\\styles.css" (echo ERROR: Falta frontend\\css\\styles.css & exit /b 1)
+                    if not exist "frontend\\js\\theme-init.js" (echo ERROR: Falta frontend\\js\\theme-init.js & exit /b 1)
+                    if not exist "frontend\\js\\ui.js" (echo ERROR: Falta frontend\\js\\ui.js & exit /b 1)
+                    if exist "backend\\controllers\\requestController.js" (echo ERROR: Archivo obsoleto requestController.js aun existe & exit /b 1)
+                    echo Artefactos SecOps y Sprint 8 verificados correctamente.
                 '''
             }
         }
@@ -69,16 +75,21 @@ pipeline {
             steps {
                 dir('backend') {
                     echo 'Ejecutando suite automatizada de Postman con Newman si el servidor/BD está activo...'
-                    sh '''
-                        if curl -s http://localhost:3000/api/health | grep -q "ok"; then
-                            npx newman run ../postman/sistema-permisos-ambientales.postman_collection.json \
-                              --env-var baseUrl=http://localhost:3000 \
-                              --reporters cli,junit \
-                              --reporter-junit-export newman-report.xml
-                        else
-                            echo "Servidor local no detectado en puerto 3000 durante el build aislado; validando estructura JSON de la colección Postman..."
-                            node -e "const col = require('../postman/sistema-permisos-ambientales.postman_collection.json'); if(!col.item || col.item.length < 12) process.exit(1); console.log('Colección Postman verificada con ' + col.item.length + ' casos de prueba.');"
-                        fi
+                    bat '''
+                        @echo off
+                        node -e "const http=require('http');const req=http.get('http://127.0.0.1:3000/api/health',function(res){let b='';res.on('data',function(c){b+=c;});res.on('end',function(){try{const j=JSON.parse(b);process.exit(j.ok===true?0:1);}catch(e){process.exit(1);}});});req.on('error',function(){process.exit(1);});req.setTimeout(2500,function(){req.destroy();process.exit(1);});"
+                        if errorlevel 1 goto :isolated_mode
+
+                        echo Servidor local detectado en puerto 3000. Ejecutando suite E2E Newman...
+                        call npx newman run ..\\postman\\sistema-permisos-ambientales.postman_collection.json --env-var baseUrl=http://localhost:3000 --reporters cli,junit --reporter-junit-export newman-report.xml || exit /b 1
+                        goto :done
+
+                        :isolated_mode
+                        echo Servidor local no detectado en puerto 3000 durante el build aislado; validando estructura JSON de la coleccion Postman...
+                        node -e "const col=require('../postman/sistema-permisos-ambientales.postman_collection.json');if(!col.item||col.item.length<12){process.exit(1);}console.log('Coleccion Postman verificada con '+col.item.length+' casos de prueba.');" || exit /b 1
+
+                        :done
+                        exit /b 0
                     '''
                 }
             }

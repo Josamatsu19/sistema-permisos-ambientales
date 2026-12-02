@@ -5,19 +5,27 @@ pipeline {
         NODE_ENV = 'test'
         PORT = '3000'
         APP_URL = 'http://localhost:3000'
+        PROJECT_DIR = 'sistema-permisos-ambientales'
     }
 
     stages {
         stage('1. Checkout & Preparación') {
             steps {
                 echo 'Iniciando Pipeline CI/CD - Sistema de Permisos Ambientales (v2.1.0 - Sprint 8)...'
-                checkout scm
+                bat '''
+                    @echo off
+                    if not exist "%PROJECT_DIR%\\backend\\package.json" (
+                        echo ERROR: No se encontro %PROJECT_DIR%\\backend\\package.json en el workspace.
+                        exit /b 1
+                    )
+                    echo Estructura del proyecto verificada en %PROJECT_DIR%.
+                '''
             }
         }
 
         stage('2. Instalación de Dependencias Backend') {
             steps {
-                dir('backend') {
+                dir("${PROJECT_DIR}/backend") {
                     echo 'Instalando paquetes Node.js (Express, MySQL2, Helmet, Rate-Limit, Newman)...'
                     bat '''
                         @echo off
@@ -29,14 +37,14 @@ pipeline {
 
         stage('3. Linting y Verificación Sintáctica (Backend + Frontend)') {
             steps {
-                dir('backend') {
+                dir("${PROJECT_DIR}/backend") {
                     echo 'Validando sintaxis de los 12 módulos del backend (npm run lint)...'
                     bat '''
                         @echo off
                         call npm run lint || exit /b 1
                     '''
                 }
-                dir('frontend/js') {
+                dir("${PROJECT_DIR}/frontend/js") {
                     echo 'Validando sintaxis de los 7 módulos JavaScript del frontend (Sprint 8)...'
                     bat '''
                         @echo off
@@ -54,26 +62,28 @@ pipeline {
 
         stage('4. Verificación de Artefactos SecOps y UI/UX (Sprint 8)') {
             steps {
-                echo 'Verificando artefactos de seguridad, colección Postman y sistema de diseño Sprint 8...'
-                bat '''
-                    @echo off
-                    if not exist "seguridad\\run-nmap-inicial.bat" (echo ERROR: Falta seguridad\\run-nmap-inicial.bat & exit /b 1)
-                    if not exist "seguridad\\run-nmap-inicial.sh" (echo ERROR: Falta seguridad\\run-nmap-inicial.sh & exit /b 1)
-                    if not exist "seguridad\\REPORTE_SEGURIDAD_SPRINT6.md" (echo ERROR: Falta seguridad\\REPORTE_SEGURIDAD_SPRINT6.md & exit /b 1)
-                    if not exist "seguridad\\REPORTE_SEGURIDAD_FINAL_SPRINT7.md" (echo ERROR: Falta seguridad\\REPORTE_SEGURIDAD_FINAL_SPRINT7.md & exit /b 1)
-                    if not exist "postman\\sistema-permisos-ambientales.postman_collection.json" (echo ERROR: Falta coleccion Postman & exit /b 1)
-                    if not exist "frontend\\css\\styles.css" (echo ERROR: Falta frontend\\css\\styles.css & exit /b 1)
-                    if not exist "frontend\\js\\theme-init.js" (echo ERROR: Falta frontend\\js\\theme-init.js & exit /b 1)
-                    if not exist "frontend\\js\\ui.js" (echo ERROR: Falta frontend\\js\\ui.js & exit /b 1)
-                    if exist "backend\\controllers\\requestController.js" (echo ERROR: Archivo obsoleto requestController.js aun existe & exit /b 1)
-                    echo Artefactos SecOps y Sprint 8 verificados correctamente.
-                '''
+                dir("${PROJECT_DIR}") {
+                    echo 'Verificando artefactos de seguridad, colección Postman y sistema de diseño Sprint 8...'
+                    bat '''
+                        @echo off
+                        if not exist "seguridad\\run-nmap-inicial.bat" (echo ERROR: Falta seguridad\\run-nmap-inicial.bat & exit /b 1)
+                        if not exist "seguridad\\run-nmap-inicial.sh" (echo ERROR: Falta seguridad\\run-nmap-inicial.sh & exit /b 1)
+                        if not exist "seguridad\\REPORTE_SEGURIDAD_SPRINT6.md" (echo ERROR: Falta seguridad\\REPORTE_SEGURIDAD_SPRINT6.md & exit /b 1)
+                        if not exist "seguridad\\REPORTE_SEGURIDAD_FINAL_SPRINT7.md" (echo ERROR: Falta seguridad\\REPORTE_SEGURIDAD_FINAL_SPRINT7.md & exit /b 1)
+                        if not exist "postman\\sistema-permisos-ambientales.postman_collection.json" (echo ERROR: Falta coleccion Postman & exit /b 1)
+                        if not exist "frontend\\css\\styles.css" (echo ERROR: Falta frontend\\css\\styles.css & exit /b 1)
+                        if not exist "frontend\\js\\theme-init.js" (echo ERROR: Falta frontend\\js\\theme-init.js & exit /b 1)
+                        if not exist "frontend\\js\\ui.js" (echo ERROR: Falta frontend\\js\\ui.js & exit /b 1)
+                        if exist "backend\\controllers\\requestController.js" (echo ERROR: Archivo obsoleto requestController.js aun existe & exit /b 1)
+                        echo Artefactos SecOps y Sprint 8 verificados correctamente.
+                    '''
+                }
             }
         }
 
         stage('5. Pruebas Integrales de API con Newman (HT-21)') {
             steps {
-                dir('backend') {
+                dir("${PROJECT_DIR}/backend") {
                     echo 'Ejecutando suite automatizada de Postman con Newman si el servidor/BD está activo...'
                     bat '''
                         @echo off

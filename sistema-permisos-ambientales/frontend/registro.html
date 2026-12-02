@@ -4,24 +4,45 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Registro de Usuario | Sistema de Permisos Ambientales</title>
+    <script src="js/theme-init.js"></script>
     <link rel="stylesheet" href="css/styles.css" />
   </head>
   <body>
-    <div class="auth-wrapper">
-      <div class="auth-card">
-        <h1>Registro de Usuario</h1>
-        <p class="subtitle">Ventanilla Única Ambiental - Ley 41 de 1998</p>
+    <button
+      type="button"
+      class="theme-toggle theme-toggle-floating"
+      data-theme-toggle
+      aria-label="Cambiar tema"
+    ></button>
 
-        <div id="alertaRegistro" class="alert"></div>
+    <main class="auth-wrapper">
+      <section class="auth-card" data-reveal aria-labelledby="registroTitle">
+        <div class="toolbar-actions" style="margin-bottom: 0.9rem">
+          <span class="badge cat-I">Ventanilla Única Ambiental • Ley 41</span>
+        </div>
 
-        <form id="formRegistro">
+        <h1 id="registroTitle" data-reveal>Registro de Usuario</h1>
+        <p class="subtitle" data-reveal>
+          Cree su credencial digital para gestionar permisos ante MiAmbiente
+        </p>
+
+        <div
+          id="alertaRegistro"
+          class="alert"
+          role="alert"
+          aria-live="polite"
+        ></div>
+
+        <form id="formRegistro" data-reveal novalidate>
           <div class="form-group">
             <label for="nombre">Nombre Completo o Razón Social</label>
             <input
               type="text"
               id="nombre"
+              name="nombre"
               class="form-control"
               placeholder="Ej. Ing. Carlos Mendoza"
+              autocomplete="name"
               required
             />
           </div>
@@ -31,8 +52,10 @@
             <input
               type="email"
               id="email"
+              name="email"
               class="form-control"
               placeholder="correo@empresa.com"
+              autocomplete="email"
               required
             />
           </div>
@@ -42,8 +65,10 @@
             <input
               type="password"
               id="password"
+              name="password"
               class="form-control"
               placeholder="••••••••"
+              autocomplete="new-password"
               minlength="6"
               required
             />
@@ -51,7 +76,7 @@
 
           <div class="form-group">
             <label for="rol">Rol en el Sistema</label>
-            <select id="rol" class="form-control">
+            <select id="rol" name="rol" class="form-control">
               <option value="solicitante">
                 Solicitante / Promotor de Proyecto
               </option>
@@ -60,21 +85,23 @@
             </select>
           </div>
 
-          <button type="submit" class="btn btn-primary btn-block">
+          <button
+            type="submit"
+            id="btnRegistroSubmit"
+            class="btn btn-primary btn-block"
+          >
             Completar Registro
           </button>
         </form>
 
-        <p style="margin-top: 1.25rem; text-align: center; font-size: 0.9rem">
+        <p class="auth-footer" data-reveal>
           ¿Ya tiene una cuenta?
-          <a
-            href="login.html"
-            style="color: var(--primary-light); font-weight: 600"
-            >Iniciar Sesión</a
-          >
+          <a href="login.html">Iniciar Sesión</a>
         </p>
-      </div>
-    </div>
+      </section>
+    </main>
+
+    <script src="js/ui.js"></script>
     <script src="js/registro.js"></script>
   </body>
 </html>

@@ -4,14 +4,41 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Nueva Solicitud Ambiental | MiAmbiente</title>
+    <script src="js/theme-init.js"></script>
     <link rel="stylesheet" href="css/styles.css" />
   </head>
   <body>
     <nav class="navbar">
-      <a href="dashboard.html" class="navbar-brand"
-        >🌿 MiAmbiente | Nueva Solicitud</a
-      >
+      <a href="dashboard.html" class="navbar-brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.1"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"
+            ></path>
+            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"></path>
+          </svg>
+        </span>
+        <span>MiAmbiente | Nueva Solicitud</span>
+      </a>
+
       <div class="navbar-user">
+        <span id="navNombreUsuario">Usuario</span>
+        <span id="navRolUsuario" class="badge badge-rol">ROL</span>
+        <button
+          type="button"
+          class="theme-toggle"
+          data-theme-toggle
+          aria-label="Cambiar tema"
+        ></button>
         <a href="dashboard.html" class="btn btn-secondary btn-sm"
           >← Volver al Panel</a
         >
@@ -19,13 +46,20 @@
     </nav>
 
     <main class="container">
-      <div id="alertaCrear" class="alert"></div>
+      <div id="alertaCrear" class="alert" role="alert" aria-live="polite"></div>
 
-      <form id="formCrearSolicitud">
+      <form id="formCrearSolicitud" novalidate>
         <!-- Datos Generales del Proyecto (Sprint 2: HU-05) -->
-        <div class="card">
+        <section class="card" data-reveal>
           <div class="card-header">
-            <h2>1. Información General del Proyecto (HU-05)</h2>
+            <div>
+              <h2>1. Información General del Proyecto (HU-05)</h2>
+              <p class="card-subtitle">
+                Registre los datos base del proyecto para apertura del
+                expediente electrónico
+              </p>
+            </div>
+            <span class="badge estado-Enviada">Paso 1 de 2</span>
           </div>
 
           <div class="grid-2">
@@ -34,6 +68,7 @@
               <input
                 type="text"
                 id="nombre_proyecto"
+                name="nombre_proyecto"
                 class="form-control"
                 placeholder="Ej. Parque Solar Fotovoltaico Coclé"
                 required
@@ -42,7 +77,7 @@
 
             <div class="form-group">
               <label for="sector">Sector Productivo *</label>
-              <select id="sector" class="form-control" required>
+              <select id="sector" name="sector" class="form-control" required>
                 <option value="Energía e Hidrocarburos">
                   Energía e Hidrocarburos
                 </option>
@@ -74,6 +109,7 @@
               <input
                 type="text"
                 id="ubicacion"
+                name="ubicacion"
                 class="form-control"
                 placeholder="Ej. Coclé, Penonomé, Río Grande"
                 required
@@ -82,7 +118,11 @@
 
             <div class="form-group">
               <label for="tipo_permiso">Tipo de Trámite Ambiental *</label>
-              <select id="tipo_permiso" class="form-control">
+              <select
+                id="tipo_permiso"
+                name="tipo_permiso"
+                class="form-control"
+              >
                 <option value="Estudio de Impacto Ambiental (EsIA)">
                   Estudio de Impacto Ambiental (EsIA)
                 </option>
@@ -99,39 +139,40 @@
             </div>
           </div>
 
-          <div class="form-group">
+          <div class="form-group" style="margin-bottom: 0">
             <label for="descripcion"
               >Descripción Técnica del Proyecto y Fases de Ejecución *</label
             >
             <textarea
               id="descripcion"
+              name="descripcion"
               rows="4"
               class="form-control"
               placeholder="Describa las obras, alcance, insumos y medidas preliminares..."
               required
             ></textarea>
           </div>
-        </div>
+        </section>
 
         <!-- Cuestionario de Clasificación Ambiental Preliminar (Sprint 7: HU-24, HU-25) -->
-        <div class="card">
+        <section class="card" data-reveal>
           <div class="card-header">
             <div>
               <h2>
                 2. Matriz de Clasificación Ambiental Preliminar (Sprint 7: HU-24
                 y HU-25)
               </h2>
-              <small style="color: var(--muted)"
-                >Cálculo automático de Categoría I, II o III según Ley 41 de
-                1998 y Decreto Ejecutivo 123</small
-              >
+              <p class="card-subtitle">
+                Cálculo automático de Categoría I, II o III según Ley 41 de 1998
+                y Decreto Ejecutivo 123
+              </p>
             </div>
             <button
               type="button"
               id="btnSimularClasificacion"
               class="btn btn-secondary btn-sm"
             >
-              ⚡ Simular Categoría Ahora
+              Simular Categoría Ahora
             </button>
           </div>
 
@@ -145,6 +186,7 @@
                 step="0.1"
                 min="0"
                 id="extension_hectareas"
+                name="extension_hectareas"
                 class="form-control"
                 value="4.5"
                 required
@@ -155,7 +197,11 @@
               <label for="afectacion_hidrica"
                 >Afectación a Cuerpos Hídricos</label
               >
-              <select id="afectacion_hidrica" class="form-control">
+              <select
+                id="afectacion_hidrica"
+                name="afectacion_hidrica"
+                class="form-control"
+              >
                 <option value="ninguna">Ninguna</option>
                 <option value="baja">Baja (Cruces menores / sin desvío)</option>
                 <option value="media">
@@ -169,7 +215,11 @@
               <label for="afectacion_forestal"
                 >Afectación Forestal y Biodiversidad</label
               >
-              <select id="afectacion_forestal" class="form-control">
+              <select
+                id="afectacion_forestal"
+                name="afectacion_forestal"
+                class="form-control"
+              >
                 <option value="ninguna">Ninguna (Área ya intervenida)</option>
                 <option value="baja">
                   Baja (Rastrojo / vegetación secundaria)
@@ -185,7 +235,11 @@
               <label for="nivel_emisiones"
                 >Nivel de Emisiones, Ruido y Efluentes</label
               >
-              <select id="nivel_emisiones" class="form-control">
+              <select
+                id="nivel_emisiones"
+                name="nivel_emisiones"
+                class="form-control"
+              >
                 <option value="ninguno">Ninguno</option>
                 <option value="bajo">Bajo</option>
                 <option value="medio">Medio</option>
@@ -197,7 +251,11 @@
               <label for="cercania_areas_protegidas"
                 >Proximidad a Áreas Protegidas (SINAP)</label
               >
-              <select id="cercania_areas_protegidas" class="form-control">
+              <select
+                id="cercania_areas_protegidas"
+                name="cercania_areas_protegidas"
+                class="form-control"
+              >
                 <option value="mayor_5km">Mayor a 5 km de distancia</option>
                 <option value="entre_1_5km">
                   Entre 1 km y 5 km (Zona de amortiguamiento)
@@ -213,7 +271,11 @@
               <label for="riesgo_social"
                 >Riesgo Socioambiental / Comunidades</label
               >
-              <select id="riesgo_social" class="form-control">
+              <select
+                id="riesgo_social"
+                name="riesgo_social"
+                class="form-control"
+              >
                 <option value="bajo">
                   Bajo (Sin reasentamiento ni afectación)
                 </option>
@@ -227,55 +289,73 @@
             </div>
           </div>
 
-          <div class="form-group" style="margin-top: 0.4rem">
-            <label
-              style="
-                display: inline-flex;
-                align-items: center;
-                gap: 0.5rem;
-                cursor: pointer;
-              "
-            >
-              <input type="checkbox" id="manejo_residuos_peligrosos" />
-              El proyecto involucra manejo, transporte o disposición de
-              residuos/sustancias peligrosas
+          <div class="form-group" style="margin-top: 0.4rem; margin-bottom: 0">
+            <label class="inline-check" for="manejo_residuos_peligrosos">
+              <input
+                type="checkbox"
+                id="manejo_residuos_peligrosos"
+                name="manejo_residuos_peligrosos"
+              />
+              <span>
+                El proyecto involucra manejo, transporte o disposición de
+                residuos/sustancias peligrosas
+              </span>
             </label>
           </div>
 
-          <!-- Resultado Preliminar en Vivo -->
+          <!-- Resultado Preliminar Tematizable -->
           <div
             id="cajaResultadoSimulacion"
-            style="
-              display: none;
-              padding: 1rem;
-              border-radius: 10px;
-              background: #eef6f0;
-              border: 1px solid var(--border);
-              margin-top: 1rem;
-            "
+            class="dictamen-box"
+            style="display: none"
+            aria-live="polite"
           >
-            <strong>Dictamen Preliminar Estimado: </strong>
-            <span id="simCategoriaBadge" class="badge"></span>
-            <span
-              id="simPuntajeTexto"
-              style="font-weight: 700; margin-left: 0.5rem"
-            ></span>
-            <p
-              id="simJustificacionTexto"
-              style="font-size: 0.88rem; margin-top: 0.5rem; color: var(--text)"
-            ></p>
-          </div>
-        </div>
+            <div class="toolbar-actions" style="justify-content: space-between">
+              <div class="toolbar-actions">
+                <strong>Dictamen Preliminar Estimado:</strong>
+                <span id="simCategoriaBadge" class="badge cat-Pendiente"></span>
+              </div>
+              <strong id="simPuntajeTexto"></strong>
+            </div>
 
-        <div style="display: flex; justify-content: flex-end; gap: 0.8rem">
+            <div
+              class="progress-wrap"
+              style="margin-top: 0.7rem"
+              aria-hidden="true"
+            >
+              <div
+                id="simBarraProgreso"
+                class="progress-bar"
+                style="width: 0%"
+              ></div>
+            </div>
+
+            <p id="simJustificacionTexto"></p>
+            <p
+              id="simEstadoDesactualizado"
+              class="table-subtext"
+              style="display: none; margin-top: 0.5rem"
+            >
+              Los parámetros ambientales cambiaron tras la última simulación.
+              Pulse «Simular Categoría Ahora» para actualizar la estimación.
+            </p>
+          </div>
+        </section>
+
+        <div class="form-actions-end" data-reveal>
           <a href="dashboard.html" class="btn btn-secondary">Cancelar</a>
-          <button type="submit" class="btn btn-primary">
+          <button
+            type="submit"
+            id="btnGuardarSolicitud"
+            class="btn btn-primary"
+          >
             Registrar Solicitud y Clasificación Ambiental
           </button>
         </div>
       </form>
     </main>
 
+    <script src="js/ui.js"></script>
     <script src="js/crear-solicitud.js"></script>
   </body>
 </html>

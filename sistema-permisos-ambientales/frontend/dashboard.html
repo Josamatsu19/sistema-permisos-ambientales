@@ -4,62 +4,190 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Panel Principal | Sistema de Permisos Ambientales</title>
+    <script src="js/theme-init.js"></script>
     <link rel="stylesheet" href="css/styles.css" />
   </head>
   <body>
     <nav class="navbar">
-      <a href="dashboard.html" class="navbar-brand"
-        >🌿 MiAmbiente | Evaluación Ambiental</a
-      >
+      <a href="dashboard.html" class="navbar-brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.1"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"
+            ></path>
+            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"></path>
+          </svg>
+        </span>
+        <span>MiAmbiente | Evaluación Ambiental</span>
+      </a>
+
       <div class="navbar-user">
         <span id="navNombreUsuario">Usuario</span>
         <span id="navRolUsuario" class="badge badge-rol">ROL</span>
-        <button id="btnCerrarSesion" class="btn btn-secondary btn-sm">
+        <button
+          type="button"
+          class="theme-toggle"
+          data-theme-toggle
+          aria-label="Cambiar tema"
+        ></button>
+        <button
+          type="button"
+          id="btnCerrarSesion"
+          class="btn btn-secondary btn-sm"
+        >
           Cerrar Sesión
         </button>
       </div>
     </nav>
 
     <main class="container">
-      <div id="alertaDashboard" class="alert"></div>
+      <div
+        id="alertaDashboard"
+        class="alert"
+        role="status"
+        aria-live="polite"
+      ></div>
 
-      <!-- Tarjetas de Resumen KPI -->
-      <div class="kpi-grid">
-        <div class="kpi-card">
-          <small>Total Solicitudes</small>
-          <b id="kpiTotal">0</b>
-        </div>
-        <div class="kpi-card">
-          <small>En Revisión / Enviadas</small>
-          <b id="kpiPendientes">0</b>
-        </div>
-        <div class="kpi-card">
-          <small>Con Observaciones</small>
-          <b id="kpiObservaciones">0</b>
-        </div>
-        <div class="kpi-card">
-          <small>Aprobadas</small>
-          <b id="kpiAprobadas">0</b>
-        </div>
-      </div>
-
-      <!-- Listado y Filtros de Solicitudes -->
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <h2>Expedientes y Solicitudes Ambientales</h2>
-            <small style="color: var(--muted)"
-              >Seguimiento de Estudios de Impacto Ambiental (Ley 41 de
-              1998)</small
+      <!-- Tarjetas de Resumen KPI con Anillos SVG Animados (Sprint 8) -->
+      <section class="kpi-grid" aria-label="Resumen de expedientes">
+        <article class="kpi-card kpi-card--total" data-reveal>
+          <div class="kpi-meta">
+            <small>Total Solicitudes</small>
+            <b id="kpiTotal">0</b>
+            <span id="kpiCaptionTotal" class="kpi-caption"
+              >Avance promedio checklist</span
             >
           </div>
-          <div style="display: flex; gap: 0.6rem; flex-wrap: wrap">
+          <div
+            class="kpi-ring-wrap"
+            title="Porcentaje promedio de cumplimiento del checklist legal"
+          >
+            <svg class="kpi-ring" viewBox="0 0 64 64" aria-hidden="true">
+              <circle class="kpi-ring-track" cx="32" cy="32" r="26"></circle>
+              <circle
+                id="kpiRingTotal"
+                class="kpi-ring-progress"
+                cx="32"
+                cy="32"
+                r="26"
+              ></circle>
+            </svg>
+            <span id="kpiPctTotal" class="kpi-ring-label">0%</span>
+          </div>
+        </article>
+
+        <article class="kpi-card kpi-card--pendientes" data-reveal>
+          <div class="kpi-meta">
+            <small>En Revisión / Enviadas</small>
+            <b id="kpiPendientes">0</b>
+            <span id="kpiCaptionPendientes" class="kpi-caption"
+              >En evaluación activa</span
+            >
+          </div>
+          <div
+            class="kpi-ring-wrap"
+            title="Proporción en estado Enviada o En Revisión"
+          >
+            <svg class="kpi-ring" viewBox="0 0 64 64" aria-hidden="true">
+              <circle class="kpi-ring-track" cx="32" cy="32" r="26"></circle>
+              <circle
+                id="kpiRingPendientes"
+                class="kpi-ring-progress"
+                cx="32"
+                cy="32"
+                r="26"
+              ></circle>
+            </svg>
+            <span id="kpiPctPendientes" class="kpi-ring-label">0%</span>
+          </div>
+        </article>
+
+        <article class="kpi-card kpi-card--observaciones" data-reveal>
+          <div class="kpi-meta">
+            <small>Con Observaciones</small>
+            <b id="kpiObservaciones">0</b>
+            <span id="kpiCaptionObservaciones" class="kpi-caption"
+              >Requieren subsanación</span
+            >
+          </div>
+          <div
+            class="kpi-ring-wrap"
+            title="Proporción de solicitudes con observaciones abiertas"
+          >
+            <svg class="kpi-ring" viewBox="0 0 64 64" aria-hidden="true">
+              <circle class="kpi-ring-track" cx="32" cy="32" r="26"></circle>
+              <circle
+                id="kpiRingObservaciones"
+                class="kpi-ring-progress"
+                cx="32"
+                cy="32"
+                r="26"
+              ></circle>
+            </svg>
+            <span id="kpiPctObservaciones" class="kpi-ring-label">0%</span>
+          </div>
+        </article>
+
+        <article class="kpi-card kpi-card--aprobadas" data-reveal>
+          <div class="kpi-meta">
+            <small>Aprobadas</small>
+            <b id="kpiAprobadas">0</b>
+            <span id="kpiCaptionAprobadas" class="kpi-caption"
+              >Tasa de aprobación</span
+            >
+          </div>
+          <div
+            class="kpi-ring-wrap"
+            title="Proporción de solicitudes con dictamen favorable"
+          >
+            <svg class="kpi-ring" viewBox="0 0 64 64" aria-hidden="true">
+              <circle class="kpi-ring-track" cx="32" cy="32" r="26"></circle>
+              <circle
+                id="kpiRingAprobadas"
+                class="kpi-ring-progress"
+                cx="32"
+                cy="32"
+                r="26"
+              ></circle>
+            </svg>
+            <span id="kpiPctAprobadas" class="kpi-ring-label">0%</span>
+          </div>
+        </article>
+      </section>
+
+      <!-- Listado y Filtros de Solicitudes -->
+      <section class="card" data-reveal>
+        <div class="card-header">
+          <div>
+            <div class="toolbar-actions">
+              <h2>Expedientes y Solicitudes Ambientales</h2>
+              <span id="badgeVistaActiva" class="badge estado-Enviada"
+                >Vista General</span
+              >
+            </div>
+            <p class="card-subtitle">
+              Seguimiento de Estudios de Impacto Ambiental (Ley 41 de 1998)
+            </p>
+          </div>
+
+          <div class="toolbar-actions">
             <button
+              type="button"
               id="btnVerPendientes"
               class="btn btn-warning btn-sm"
               style="display: none"
+              aria-pressed="false"
             >
-              📋 Ver Solo Pendientes de Revisión (HU-13)
+              Ver Pendientes de Revisión (HU-13)
             </button>
             <a href="crear-solicitud.html" class="btn btn-primary"
               >+ Nueva Solicitud Ambiental</a
@@ -68,13 +196,9 @@
         </div>
 
         <!-- Barra de Filtros -->
-        <div class="grid-3" style="margin-bottom: 1.2rem">
-          <div>
-            <label
-              for="filtroEstado"
-              style="font-size: 0.82rem; font-weight: 600"
-              >Filtrar por Estado</label
-            >
+        <div class="grid-3" style="margin-bottom: 1.25rem">
+          <div class="form-group" style="margin-bottom: 0">
+            <label for="filtroEstado">Filtrar por Estado</label>
             <select id="filtroEstado" class="form-control">
               <option value="">Todos los estados</option>
               <option value="Enviada">Enviada</option>
@@ -84,10 +208,9 @@
               <option value="Rechazada">Rechazada</option>
             </select>
           </div>
-          <div>
-            <label
-              for="filtroCategoria"
-              style="font-size: 0.82rem; font-weight: 600"
+
+          <div class="form-group" style="margin-bottom: 0">
+            <label for="filtroCategoria"
               >Filtrar por Categoría Ambiental (Sprint 7)</label
             >
             <select id="filtroCategoria" class="form-control">
@@ -102,11 +225,20 @@
               <option value="Pendiente">Pendiente de Clasificar</option>
             </select>
           </div>
-          <div style="display: flex; align-items: flex-end; gap: 0.5rem">
-            <button id="btnAplicarFiltros" class="btn btn-primary">
+
+          <div class="toolbar-actions" style="align-items: flex-end">
+            <button
+              type="button"
+              id="btnAplicarFiltros"
+              class="btn btn-primary"
+            >
               Filtrar
             </button>
-            <button id="btnLimpiarFiltros" class="btn btn-secondary">
+            <button
+              type="button"
+              id="btnLimpiarFiltros"
+              class="btn btn-secondary"
+            >
               Restablecer
             </button>
           </div>
@@ -126,31 +258,31 @@
                 <th>Acciones</th>
               </tr>
             </thead>
-            <tbody id="tablaSolicitudes">
-              <tr>
-                <td colspan="8" style="text-align: center">
-                  Cargando solicitudes...
-                </td>
-              </tr>
-            </tbody>
+            <tbody id="tablaSolicitudes"></tbody>
           </table>
         </div>
-      </div>
+      </section>
 
       <!-- Panel de Gestión de Roles (Sprint 5: HU-21, HU-22 - Visible para Admin) -->
-      <div id="seccionAdminUsuarios" class="card" style="display: none">
+      <section
+        id="seccionAdminUsuarios"
+        class="card"
+        data-reveal
+        style="display: none"
+      >
         <div class="card-header">
           <div>
             <h3>
-              🔐 Gestión de Usuarios y Asignación de Roles (Sprint 5: HU-21 /
+              Gestión de Usuarios y Asignación de Roles (Sprint 5: HU-21 /
               HT-15)
             </h3>
-            <small style="color: var(--muted)"
-              >Administración de permisos para Solicitantes, Evaluadores y
-              Administradores</small
-            >
+            <p class="card-subtitle">
+              Administración de permisos para Solicitantes, Evaluadores y
+              Administradores
+            </p>
           </div>
         </div>
+
         <div class="table-responsive">
           <table>
             <thead>
@@ -165,9 +297,10 @@
             <tbody id="tablaUsuariosAdmin"></tbody>
           </table>
         </div>
-      </div>
+      </section>
     </main>
 
+    <script src="js/ui.js"></script>
     <script src="js/dashboard.js"></script>
   </body>
 </html>

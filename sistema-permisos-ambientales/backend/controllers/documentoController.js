@@ -3,8 +3,18 @@ const path = require("path");
 const pool = require("../config/database");
 const { registrarHistorial } = require("./solicitudController");
 
+const ESTADOS_FINALES = ["Aprobada", "Rechazada"];
+
 /**
- * Sprint 3 - HU-09 y HT-12: Adjuntar documento a una solicitud
+ * Helper interno para resolver de forma segura la ruta física dentro de /uploads
+ */
+function resolverRutaSeguraUpload(nombreArchivo) {
+  const nombreSeguro = path.basename(String(nombreArchivo || ""));
+  return path.join(__dirname, "..", "uploads", nombreSeguro);
+}
+
+/**
+ * Sprint 3 - HU-09 y HT-12 (Endurecido Sprint 8): Adjuntar documento a una solicitud
  */
 const subirDocumento = async (req, res) => {
   try {
@@ -13,6 +23,9 @@ const subirDocumento = async (req, res) => {
     const tipoDocumento = req.body.tipo_documento || "Anexo Técnico";
 
     if (!solicitudId) {
+      if (req.file && fs.existsSync(req.file.path)) {
+        fs.unlinkSync(req.file.path);
+      }
       return res.status(400).json({
         ok: false,
         mensaje: "Se requiere el ID de la solicitud (solicitud_id).",
@@ -32,7 +45,6 @@ const subirDocumento = async (req, res) => {
       [solicitudId],
     );
     if (solicitudes.length === 0) {
-      // Eliminar archivo huérfano si la solicitud no existe
       if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
       return res.status(404).json({
         ok: false,
@@ -51,6 +63,17 @@ const subirDocumento = async (req, res) => {
         ok: false,
         mensaje:
           "No tiene autorización para adjuntar documentos a esta solicitud.",
+      });
+    }
+
+    if (
+      req.usuario.rol === "solicitante" &&
+      ESTADOS_FINALES.includes(solicitud.estado)
+    ) {
+      if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+      return res.status(400).json({
+        ok: false,
+        mensaje: `No se pueden adjuntar documentos a una solicitud en estado '${solicitud.estado}'.`,
       });
     }
 
@@ -95,6 +118,9 @@ const subirDocumento = async (req, res) => {
       documento: docInsertado[0],
     });
   } catch (error) {
+    if (req.file && fs.existsSync(req.file.path)) {
+      fs.unlinkSync(req.file.path);
+    }
     console.error("Error en subirDocumento:", error);
     return res.status(500).json({
       ok: false,
@@ -157,11 +183,13 @@ const listarDocumentosPorSolicitud = async (req, res) => {
 };
 
 /**
- * Sprint 3 - HU-10: Descargar archivo físico de un documento
+ * Sprint 3 - HU-10 (Endurecido Sprint 8): Descargar o previsualizar archivo físico autenticado
+ * Soporta ?modo=ver para entrega inline (PDF/JPG/PNG) sin exponer /uploads públicamente.
  */
 const descargarDocumento = async (req, res) => {
   try {
     const { id } = req.params;
+    const modo = String(req.query.modo || "descargar").toLowerCase();
 
     const [docs] = await pool.query(
       `SELECT d.*, s.usuario_id AS propietario_id
@@ -190,12 +218,27 @@ const descargarDocumento = async (req, res) => {
       });
     }
 
-    const filePath = path.join(__dirname, "..", "uploads", doc.nombre_archivo);
+    const filePath = resolverRutaSeguraUpload(doc.nombre_archivo);
     if (!fs.existsSync(filePath)) {
       return res.status(404).json({
         ok: false,
         mensaje: "El archivo físico no se encuentra en el servidor.",
       });
+    }
+
+    if (modo === "ver" || modo === "inline") {
+      const nombreLimpio = String(doc.nombre_original || "documento").replace(
+        /["\r\n]/g,
+        "_",
+      );
+      if (doc.tipo_mime) {
+        res.setHeader("Content-Type", doc.tipo_mime);
+      }
+      res.setHeader(
+        "Content-Disposition",
+        `inline; filename="${nombreLimpio}"`,
+      );
+      return res.sendFile(filePath);
     }
 
     return res.download(filePath, doc.nombre_original);
@@ -244,7 +287,7 @@ const eliminarDocumento = async (req, res) => {
 
     if (
       req.usuario.rol === "solicitante" &&
-      ["Aprobada", "Rechazada"].includes(doc.solicitud_estado)
+      ESTADOS_FINALES.includes(doc.solicitud_estado)
     ) {
       return res.status(400).json({
         ok: false,
@@ -252,7 +295,7 @@ const eliminarDocumento = async (req, res) => {
       });
     }
 
-    const filePath = path.join(__dirname, "..", "uploads", doc.nombre_archivo);
+    const filePath = resolverRutaSeguraUpload(doc.nombre_archivo);
     if (fs.existsSync(filePath)) {
       fs.unlinkSync(filePath);
     }

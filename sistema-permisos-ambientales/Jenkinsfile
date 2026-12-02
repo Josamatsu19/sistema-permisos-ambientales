@@ -1,10 +1,3 @@
----
-
-## 4. Pipeline CI/CD Actualizado (`Jenkinsfile`)
-
-Cumple con **`HE-07` (Validar pipeline Jenkins)**, ejecutando verificación de entorno, instalación de dependencias (`npm install`), validación sintáctica/linting, auditoría de estructura de seguridad y ejecución de pruebas integrales de API con `newman`[cite: 1, 2].
-
-```groovy
 pipeline {
     agent any
 
@@ -17,7 +10,7 @@ pipeline {
     stages {
         stage('1. Checkout & Preparación') {
             steps {
-                echo 'Iniciando Pipeline CI/CD - Sistema de Permisos Ambientales (Sprint 7)...'
+                echo 'Iniciando Pipeline CI/CD - Sistema de Permisos Ambientales (v2.1.0 - Sprint 8)...'
                 checkout scm
             }
         }
@@ -33,31 +26,41 @@ pipeline {
             }
         }
 
-        stage('3. Linting y Verificación Sintáctica') {
+        stage('3. Linting y Verificación Sintáctica (Backend + Frontend)') {
             steps {
                 dir('backend') {
-                    echo 'Validando sintaxis de controladores, middlewares y rutas...'
+                    echo 'Validando sintaxis de los 12 módulos del backend (npm run lint)...'
                     sh '''
-                        node --check server.js
-                        node --check middleware/authMiddleware.js
-                        node --check middleware/uploadMiddleware.js
-                        node --check controllers/authController.js
-                        node --check controllers/solicitudController.js
-                        node --check controllers/documentoController.js
-                        node --check controllers/clasificacionController.js
+                        npm run lint
+                    '''
+                }
+                dir('frontend/js') {
+                    echo 'Validando sintaxis de los 7 módulos JavaScript del frontend (Sprint 8)...'
+                    sh '''
+                        node --check theme-init.js
+                        node --check ui.js
+                        node --check login.js
+                        node --check registro.js
+                        node --check dashboard.js
+                        node --check crear-solicitud.js
+                        node --check editar-solicitud.js
                     '''
                 }
             }
         }
 
-        stage('4. Verificación de Artefactos de Seguridad (SecOps)') {
+        stage('4. Verificación de Artefactos SecOps y UI/UX (Sprint 8)') {
             steps {
-                echo 'Verificando existencia de scripts Nmap, reportes de seguridad y colección Postman...'
+                echo 'Verificando artefactos de seguridad, colección Postman y sistema de diseño Sprint 8...'
                 sh '''
                     test -f seguridad/run-nmap-inicial.sh
                     test -f seguridad/REPORTE_SEGURIDAD_SPRINT6.md
                     test -f seguridad/REPORTE_SEGURIDAD_FINAL_SPRINT7.md
                     test -f postman/sistema-permisos-ambientales.postman_collection.json
+                    test -f frontend/css/styles.css
+                    test -f frontend/js/theme-init.js
+                    test -f frontend/js/ui.js
+                    test ! -f backend/controllers/requestController.js
                 '''
             }
         }
@@ -74,7 +77,7 @@ pipeline {
                               --reporter-junit-export newman-report.xml
                         else
                             echo "Servidor local no detectado en puerto 3000 durante el build aislado; validando estructura JSON de la colección Postman..."
-                            node -e "const col = require('../postman/sistema-permisos-ambientales.postman_collection.json'); if(!col.item || col.item.length < 10) process.exit(1); console.log('Colección Postman verificada con ' + col.item.length + ' casos de prueba.');"
+                            node -e "const col = require('../postman/sistema-permisos-ambientales.postman_collection.json'); if(!col.item || col.item.length < 12) process.exit(1); console.log('Colección Postman verificada con ' + col.item.length + ' casos de prueba.');"
                         fi
                     '''
                 }
@@ -84,10 +87,10 @@ pipeline {
 
     post {
         success {
-            echo '✅ Pipeline CI/CD completado exitosamente. Versión lista para demostración final (HT-24).'
+            echo 'Pipeline CI/CD completado exitosamente. Versión v2.1.0 (Sprint 8) validada.'
         }
         failure {
-            echo '❌ Falló alguna etapa del Pipeline CI/CD. Revise los logs de consola.'
+            echo 'Falló alguna etapa del Pipeline CI/CD. Revise los logs de consola.'
         }
     }
 }

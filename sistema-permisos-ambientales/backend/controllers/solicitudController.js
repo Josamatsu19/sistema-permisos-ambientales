@@ -10,6 +10,8 @@ const ESTADOS_VALIDOS = [
   "Rechazada",
 ];
 
+const ESTADOS_FINALES = ["Aprobada", "Rechazada"];
+
 const PLANTILLA_CHECKLIST_MIAMBIENTE = [
   {
     codigo: "REQ-01",
@@ -144,6 +146,21 @@ function calcularProgresoChecklist(items) {
       obligatorios.length > 0 && obligatoriosCumplidos === obligatorios.length,
     porcentaje_avance: porcentaje,
   };
+}
+
+/**
+ * Helper interno: adjuntar porcentaje_checklist a filas de solicitudes
+ */
+function adjuntarPorcentajeChecklist(solicitudes) {
+  return solicitudes.map((sol) => {
+    const totalReq = Number(sol.requisitos_totales) || 0;
+    const cumpReq = Number(sol.requisitos_cumplidos) || 0;
+    return {
+      ...sol,
+      porcentaje_checklist:
+        totalReq > 0 ? Math.round((cumpReq / totalReq) * 100) : 0,
+    };
+  });
 }
 
 /**
@@ -317,15 +334,7 @@ const listarSolicitudes = async (req, res) => {
       parametros,
     );
 
-    const solicitudesConProgreso = solicitudes.map((sol) => {
-      const totalReq = Number(sol.requisitos_totales) || 0;
-      const cumpReq = Number(sol.requisitos_cumplidos) || 0;
-      return {
-        ...sol,
-        porcentaje_checklist:
-          totalReq > 0 ? Math.round((cumpReq / totalReq) * 100) : 0,
-      };
-    });
+    const solicitudesConProgreso = adjuntarPorcentajeChecklist(solicitudes);
 
     return res.status(200).json({
       ok: true,
@@ -342,7 +351,8 @@ const listarSolicitudes = async (req, res) => {
 };
 
 /**
- * Sprint 4 - HU-13: Consultar solicitudes pendientes de revisión (Evaluador / Admin)
+ * Sprint 4 - HU-13 (Actualizado Sprint 8): Consultar solicitudes pendientes de revisión (Evaluador / Admin)
+ * Incluye métricas de checklist y observaciones para sincronización con KPIs y tabla del Dashboard.
  */
 const listarPendientesRevision = async (req, res) => {
   try {
@@ -351,17 +361,22 @@ const listarPendientesRevision = async (req, res) => {
               u.nombre AS solicitante_nombre,
               u.email AS solicitante_email,
               (SELECT COUNT(*) FROM documentos d WHERE d.solicitud_id = s.id) AS total_documentos,
-              (SELECT COUNT(*) FROM observaciones_solicitud o WHERE o.solicitud_id = s.id AND o.resuelta = 0) AS observaciones_abiertas
+              (SELECT COUNT(*) FROM observaciones_solicitud o WHERE o.solicitud_id = s.id) AS total_observaciones,
+              (SELECT COUNT(*) FROM observaciones_solicitud o WHERE o.solicitud_id = s.id AND o.resuelta = 0) AS observaciones_abiertas,
+              (SELECT COUNT(*) FROM checklist_requisitos c WHERE c.solicitud_id = s.id AND c.cumplido = 1) AS requisitos_cumplidos,
+              (SELECT COUNT(*) FROM checklist_requisitos c WHERE c.solicitud_id = s.id) AS requisitos_totales
        FROM solicitudes s
        INNER JOIN usuarios u ON s.usuario_id = u.id
        WHERE s.estado IN ('Enviada', 'En Revisión', 'Con Observaciones')
        ORDER BY s.fecha_actualizacion ASC`,
     );
 
+    const solicitudesConProgreso = adjuntarPorcentajeChecklist(solicitudes);
+
     return res.status(200).json({
       ok: true,
-      total: solicitudes.length,
-      solicitudes,
+      total: solicitudesConProgreso.length,
+      solicitudes: solicitudesConProgreso,
     });
   } catch (error) {
     console.error("Error en listarPendientesRevision:", error);
@@ -488,7 +503,7 @@ const actualizarSolicitud = async (req, res) => {
 
     if (
       req.usuario.rol === "solicitante" &&
-      ["Aprobada", "Rechazada"].includes(solicitudActual.estado)
+      ESTADOS_FINALES.includes(solicitudActual.estado)
     ) {
       return res.status(400).json({
         ok: false,
@@ -846,7 +861,8 @@ const listarObservaciones = async (req, res) => {
 };
 
 /**
- * Sprint 6 - HT-18: Marcar una observación como resuelta/subsanada
+ * Sprint 6 - HT-18 (Endurecido Sprint 8): Marcar una observación como resuelta/subsanada
+ * Incluye verificación de propiedad (anti-IDOR) y bloqueo en estados finales para solicitantes.
  */
 const resolverObservacion = async (req, res) => {
   try {
@@ -854,7 +870,10 @@ const resolverObservacion = async (req, res) => {
     const { resuelta = true, comentario_resolucion } = req.body;
 
     const [obs] = await pool.query(
-      "SELECT * FROM observaciones_solicitud WHERE id = ? AND solicitud_id = ?",
+      `SELECT o.*, s.usuario_id AS propietario_id, s.estado AS solicitud_estado
+       FROM observaciones_solicitud o
+       INNER JOIN solicitudes s ON o.solicitud_id = s.id
+       WHERE o.id = ? AND o.solicitud_id = ?`,
       [observacionId, id],
     );
 
@@ -862,6 +881,29 @@ const resolverObservacion = async (req, res) => {
       return res.status(404).json({
         ok: false,
         mensaje: "Observación no encontrada para esta solicitud.",
+      });
+    }
+
+    const observacionActual = obs[0];
+
+    if (
+      req.usuario.rol === "solicitante" &&
+      Number(observacionActual.propietario_id) !== Number(req.usuario.id)
+    ) {
+      return res.status(403).json({
+        ok: false,
+        mensaje:
+          "No tiene autorización para modificar observaciones de esta solicitud.",
+      });
+    }
+
+    if (
+      req.usuario.rol === "solicitante" &&
+      ESTADOS_FINALES.includes(observacionActual.solicitud_estado)
+    ) {
+      return res.status(400).json({
+        ok: false,
+        mensaje: `No se pueden modificar observaciones de una solicitud en estado '${observacionActual.solicitud_estado}'.`,
       });
     }
 
@@ -873,11 +915,7 @@ const resolverObservacion = async (req, res) => {
       [estadoResuelta, estadoResuelta, observacionId],
     );
 
-    const [solicitudes] = await pool.query(
-      "SELECT estado FROM solicitudes WHERE id = ?",
-      [id],
-    );
-    const estadoActual = solicitudes[0] ? solicitudes[0].estado : null;
+    const estadoActual = observacionActual.solicitud_estado || null;
 
     await registrarHistorial({
       solicitud_id: id,
@@ -963,7 +1001,7 @@ const obtenerChecklist = async (req, res) => {
 };
 
 /**
- * Sprint 5 - HU-19: Marcar un requisito del checklist como cumplido / no cumplido
+ * Sprint 5 - HU-19 (Endurecido Sprint 8): Marcar un requisito del checklist como cumplido / no cumplido
  */
 const actualizarItemChecklist = async (req, res) => {
   try {
@@ -991,6 +1029,16 @@ const actualizarItemChecklist = async (req, res) => {
       return res.status(403).json({
         ok: false,
         mensaje: "No tiene permisos sobre esta solicitud.",
+      });
+    }
+
+    if (
+      req.usuario.rol === "solicitante" &&
+      ESTADOS_FINALES.includes(solicitud.estado)
+    ) {
+      return res.status(400).json({
+        ok: false,
+        mensaje: `No se puede modificar el checklist de una solicitud en estado '${solicitud.estado}'.`,
       });
     }
 

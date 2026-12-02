@@ -1,20 +1,26 @@
-const API_URL = "/api";
-
 document.addEventListener("DOMContentLoaded", () => {
-  const token = localStorage.getItem("token");
-  const usuarioGuardado = localStorage.getItem("usuario");
+  const UI = window.MiAmbienteUI;
+  const session = UI.requireAuth();
+  if (!session) return;
 
-  if (!token || !usuarioGuardado) {
-    window.location.href = "login.html";
-    return;
-  }
+  const usuario = session.usuario;
+  let modoPendientesActivo = false;
 
-  const usuario = JSON.parse(usuarioGuardado);
-  document.getElementById("navNombreUsuario").textContent = usuario.nombre;
-  document.getElementById("navRolUsuario").textContent = usuario.rol;
-
+  const navNombre = document.getElementById("navNombreUsuario");
+  const navRol = document.getElementById("navRolUsuario");
   const btnVerPendientes = document.getElementById("btnVerPendientes");
   const seccionAdminUsuarios = document.getElementById("seccionAdminUsuarios");
+  const filtroEstado = document.getElementById("filtroEstado");
+  const filtroCategoria = document.getElementById("filtroCategoria");
+  const btnAplicarFiltros = document.getElementById("btnAplicarFiltros");
+  const btnLimpiarFiltros = document.getElementById("btnLimpiarFiltros");
+  const btnCerrarSesion = document.getElementById("btnCerrarSesion");
+  const badgeVistaActiva = document.getElementById("badgeVistaActiva");
+  const tablaSolicitudes = document.getElementById("tablaSolicitudes");
+  const tablaUsuariosAdmin = document.getElementById("tablaUsuariosAdmin");
+
+  navNombre.textContent = usuario.nombre || "Usuario";
+  navRol.textContent = usuario.rol || "solicitante";
 
   if (usuario.rol === "evaluador" || usuario.rol === "admin") {
     btnVerPendientes.style.display = "inline-flex";
@@ -25,228 +31,415 @@ document.addEventListener("DOMContentLoaded", () => {
     cargarUsuariosAdmin();
   }
 
-  document.getElementById("btnCerrarSesion").addEventListener("click", () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("usuario");
+  btnCerrarSesion.addEventListener("click", () => {
+    UI.clearSession();
     window.location.href = "login.html";
   });
 
-  document
-    .getElementById("btnAplicarFiltros")
-    .addEventListener("click", () => cargarSolicitudes());
-  document.getElementById("btnLimpiarFiltros").addEventListener("click", () => {
-    document.getElementById("filtroEstado").value = "";
-    document.getElementById("filtroCategoria").value = "";
+  btnAplicarFiltros.addEventListener("click", () => {
+    actualizarEstadoVistaPendientes(false);
     cargarSolicitudes();
   });
 
-  btnVerPendientes.addEventListener("click", () => cargarPendientesRevision());
+  btnLimpiarFiltros.addEventListener("click", () => {
+    filtroEstado.value = "";
+    filtroCategoria.value = "";
+    actualizarEstadoVistaPendientes(false);
+    cargarSolicitudes();
+  });
 
-  cargarSolicitudes();
-});
-
-function mostrarAlerta(mensaje, tipo = "error") {
-  const alerta = document.getElementById("alertaDashboard");
-  alerta.textContent = mensaje;
-  alerta.className = `alert ${tipo === "success" ? "alert-success" : "alert-error"}`;
-  alerta.style.display = "block";
-  setTimeout(() => {
-    alerta.style.display = "none";
-  }, 4500);
-}
-
-function claseBadgeEstado(estado) {
-  const normalizado = String(estado || "Enviada")
-    .replace("ó", "o")
-    .replace(/\s+/g, "-");
-  return `badge estado-${normalizado}`;
-}
-
-function claseBadgeCategoria(categoria) {
-  if (categoria === "Categoría I") return "badge cat-I";
-  if (categoria === "Categoría II") return "badge cat-II";
-  if (categoria === "Categoría III") return "badge cat-III";
-  return "badge cat-Pendiente";
-}
-
-async function cargarSolicitudes() {
-  const token = localStorage.getItem("token");
-  const estado = document.getElementById("filtroEstado").value;
-  const categoria = document.getElementById("filtroCategoria").value;
-
-  const params = new URLSearchParams();
-  if (estado) params.append("estado", estado);
-  if (categoria) params.append("categoria_ambiental", categoria);
-
-  try {
-    const res = await fetch(`${API_URL}/solicitudes?${params.toString()}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    const data = await res.json();
-
-    if (!res.ok || !data.ok) {
-      mostrarAlerta(data.mensaje || "Error al cargar solicitudes.");
-      return;
+  btnVerPendientes.addEventListener("click", () => {
+    if (modoPendientesActivo) {
+      actualizarEstadoVistaPendientes(false);
+      cargarSolicitudes();
+    } else {
+      filtroEstado.value = "";
+      filtroCategoria.value = "";
+      actualizarEstadoVistaPendientes(true);
+      cargarPendientesRevision();
     }
+  });
 
-    renderizarTablaSolicitudes(data.solicitudes || []);
-    actualizarKPIs(data.solicitudes || []);
-  } catch (error) {
-    mostrarAlerta("Error de comunicación con el servidor.");
-  }
-}
+  // Delegación de eventos para actualizar roles de usuario sin handlers inline
+  tablaUsuariosAdmin.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-action='guardar-rol']");
+    if (!button) return;
+    const usuarioId = Number(button.dataset.userId);
+    if (!usuarioId) return;
+    cambiarRolUsuario(usuarioId, button);
+  });
 
-async function cargarPendientesRevision() {
-  const token = localStorage.getItem("token");
-  try {
-    const res = await fetch(`${API_URL}/solicitudes/pendientes/revision`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    const data = await res.json();
-    if (res.ok && data.ok) {
-      renderizarTablaSolicitudes(data.solicitudes || []);
-      mostrarAlerta(
-        `Mostrando ${data.total} solicitudes pendientes de revisión técnica (HU-13).`,
-        "success",
-      );
+  function actualizarEstadoVistaPendientes(activo) {
+    modoPendientesActivo = Boolean(activo);
+    btnVerPendientes.setAttribute("aria-pressed", String(modoPendientesActivo));
+
+    if (modoPendientesActivo) {
+      btnVerPendientes.textContent = "Ver Todas las Solicitudes";
+      btnVerPendientes.classList.remove("btn-warning");
+      btnVerPendientes.classList.add("btn-secondary");
+      badgeVistaActiva.textContent = "Bandeja Pendientes (HU-13)";
+      badgeVistaActiva.className = "badge estado-En-Revision";
+    } else {
+      btnVerPendientes.textContent = "Ver Pendientes de Revisión (HU-13)";
+      btnVerPendientes.classList.remove("btn-secondary");
+      btnVerPendientes.classList.add("btn-warning");
+      badgeVistaActiva.textContent =
+        filtroEstado.value || filtroCategoria.value
+          ? "Vista Filtrada"
+          : "Vista General";
+      badgeVistaActiva.className = "badge estado-Enviada";
     }
-  } catch (error) {
-    mostrarAlerta("Error al consultar pendientes de revisión.");
-  }
-}
-
-function actualizarKPIs(solicitudes) {
-  document.getElementById("kpiTotal").textContent = solicitudes.length;
-  document.getElementById("kpiPendientes").textContent = solicitudes.filter(
-    (s) => ["Enviada", "En Revisión"].includes(s.estado),
-  ).length;
-  document.getElementById("kpiObservaciones").textContent = solicitudes.filter(
-    (s) => s.estado === "Con Observaciones",
-  ).length;
-  document.getElementById("kpiAprobadas").textContent = solicitudes.filter(
-    (s) => s.estado === "Aprobada",
-  ).length;
-}
-
-function renderizarTablaSolicitudes(solicitudes) {
-  const tbody = document.getElementById("tablaSolicitudes");
-
-  if (solicitudes.length === 0) {
-    tbody.innerHTML = `
-      <tr>
-        <td colspan="8" style="text-align: center; padding: 2rem; color: var(--muted);">
-          No se encontraron solicitudes ambientales registradas con los filtros actuales.
-        </td>
-      </tr>
-    `;
-    return;
   }
 
-  tbody.innerHTML = solicitudes
-    .map((s) => {
-      const porcentaje = s.porcentaje_checklist ?? 0;
-      const puntajeTexto =
-        s.puntaje_impacto !== null && typeof s.puntaje_impacto !== "undefined"
-          ? ` (${s.puntaje_impacto} pts)`
-          : "";
+  function calcularPorcentaje(parte, total) {
+    if (!total || total <= 0) return 0;
+    return Math.round((parte / total) * 100);
+  }
 
-      return `
+  function actualizarKPIs(solicitudes) {
+    const lista = Array.isArray(solicitudes) ? solicitudes : [];
+    const total = lista.length;
+
+    const pendientes = lista.filter((s) =>
+      ["Enviada", "En Revisión"].includes(s.estado),
+    ).length;
+    const conObservaciones = lista.filter(
+      (s) => s.estado === "Con Observaciones",
+    ).length;
+    const aprobadas = lista.filter((s) => s.estado === "Aprobada").length;
+
+    const sumaChecklist = lista.reduce(
+      (acc, s) => acc + (Number(s.porcentaje_checklist) || 0),
+      0,
+    );
+    const promedioChecklist = total > 0 ? Math.round(sumaChecklist / total) : 0;
+
+    UI.updateKpiRing({
+      valueId: "kpiTotal",
+      ringId: "kpiRingTotal",
+      percentId: "kpiPctTotal",
+      value: total,
+      percentage: promedioChecklist,
+    });
+
+    UI.updateKpiRing({
+      valueId: "kpiPendientes",
+      ringId: "kpiRingPendientes",
+      percentId: "kpiPctPendientes",
+      value: pendientes,
+      percentage: calcularPorcentaje(pendientes, total),
+    });
+
+    UI.updateKpiRing({
+      valueId: "kpiObservaciones",
+      ringId: "kpiRingObservaciones",
+      percentId: "kpiPctObservaciones",
+      value: conObservaciones,
+      percentage: calcularPorcentaje(conObservaciones, total),
+    });
+
+    UI.updateKpiRing({
+      valueId: "kpiAprobadas",
+      ringId: "kpiRingAprobadas",
+      percentId: "kpiPctAprobadas",
+      value: aprobadas,
+      percentage: calcularPorcentaje(aprobadas, total),
+    });
+
+    const captionTotal = document.getElementById("kpiCaptionTotal");
+    if (captionTotal) {
+      captionTotal.textContent =
+        total > 0
+          ? `Checklist prom.: ${promedioChecklist}%`
+          : "Sin expedientes activos";
+    }
+  }
+
+  function renderizarTablaSolicitudes(solicitudes) {
+    const lista = Array.isArray(solicitudes) ? solicitudes : [];
+
+    if (lista.length === 0) {
+      tablaSolicitudes.innerHTML = `
         <tr>
-          <td><b>#${s.id}</b></td>
-          <td>
-            <b>${s.nombre_proyecto}</b><br/>
-            <small style="color: var(--muted);">${s.sector} • ${s.ubicacion}</small>
-          </td>
-          <td>
-            ${s.solicitante_nombre || "Usuario"}<br/>
-            <small style="color: var(--muted);">${s.solicitante_email || ""}</small>
-          </td>
-          <td><span class="${claseBadgeEstado(s.estado)}">${s.estado}</span></td>
-          <td>
-            <span class="${claseBadgeCategoria(s.categoria_ambiental)}">
-              ${s.categoria_ambiental || "Pendiente"}${puntajeTexto}
-            </span>
-          </td>
-          <td style="min-width: 140px;">
-            <small><b>${porcentaje}%</b> completado</small>
-            <div class="progress-wrap">
-              <div class="progress-bar" style="width: ${porcentaje}%;"></div>
-            </div>
-          </td>
-          <td>
-            📎 ${s.total_documentos || 0} docs<br/>
-            💬 ${s.total_observaciones ?? s.observaciones_abiertas ?? 0} obs
-          </td>
-          <td>
-            <a href="editar-solicitud.html?id=${s.id}" class="btn btn-primary btn-sm">
-              Gestionar / Expediente
-            </a>
+          <td colspan="8" class="empty-state">
+            No se encontraron solicitudes ambientales registradas con los filtros actuales.
           </td>
         </tr>
       `;
-    })
-    .join("");
-}
-
-async function cargarUsuariosAdmin() {
-  const token = localStorage.getItem("token");
-  const tbody = document.getElementById("tablaUsuariosAdmin");
-
-  try {
-    const res = await fetch(`${API_URL}/auth/usuarios`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    const data = await res.json();
-    if (!res.ok || !data.ok) return;
-
-    tbody.innerHTML = data.usuarios
-      .map(
-        (u) => `
-        <tr>
-          <td>#${u.id}</td>
-          <td><b>${u.nombre}</b></td>
-          <td>${u.email}</td>
-          <td><span class="badge estado-Enviada">${u.rol}</span></td>
-          <td>
-            <div style="display: flex; gap: 0.4rem;">
-              <select id="selectRol_${u.id}" class="form-control" style="max-width: 160px; padding: 0.3rem;">
-                <option value="solicitante" ${u.rol === "solicitante" ? "selected" : ""}>solicitante</option>
-                <option value="evaluador" ${u.rol === "evaluador" ? "selected" : ""}>evaluador</option>
-                <option value="admin" ${u.rol === "admin" ? "selected" : ""}>admin</option>
-              </select>
-              <button class="btn btn-primary btn-sm" onclick="cambiarRolUsuario(${u.id})">Guardar</button>
-            </div>
-          </td>
-        </tr>
-      `,
-      )
-      .join("");
-  } catch (error) {
-    console.error("Error cargando usuarios:", error);
-  }
-}
-
-window.cambiarRolUsuario = async function (usuarioId) {
-  const token = localStorage.getItem("token");
-  const nuevoRol = document.getElementById(`selectRol_${usuarioId}`).value;
-
-  try {
-    const res = await fetch(`${API_URL}/auth/usuarios/${usuarioId}/rol`, {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ rol: nuevoRol }),
-    });
-    const data = await res.json();
-    if (res.ok && data.ok) {
-      mostrarAlerta(data.mensaje, "success");
-      cargarUsuariosAdmin();
-    } else {
-      mostrarAlerta(data.mensaje || "No se pudo actualizar el rol.");
+      return;
     }
-  } catch (error) {
-    mostrarAlerta("Error al cambiar el rol.");
+
+    tablaSolicitudes.innerHTML = lista
+      .map((s) => {
+        const idSeguro = Number(s.id) || 0;
+        const porcentaje = Math.max(
+          0,
+          Math.min(100, Number(s.porcentaje_checklist) || 0),
+        );
+        const puntajeTexto =
+          s.puntaje_impacto !== null && typeof s.puntaje_impacto !== "undefined"
+            ? ` (${Number(s.puntaje_impacto)} pts)`
+            : "";
+
+        const totalDocs = Number(s.total_documentos) || 0;
+        const totalObs =
+          Number(s.total_observaciones ?? s.observaciones_abiertas) || 0;
+        const obsAbiertas =
+          typeof s.observaciones_abiertas !== "undefined" &&
+          Number(s.observaciones_abiertas) > 0
+            ? ` (${Number(s.observaciones_abiertas)} abiertas)`
+            : "";
+
+        const nombreProyecto = UI.escapeHtml(s.nombre_proyecto);
+        const sector = UI.escapeHtml(s.sector);
+        const ubicacion = UI.escapeHtml(s.ubicacion);
+        const solicitanteNombre = UI.escapeHtml(
+          s.solicitante_nombre || "Usuario",
+        );
+        const solicitanteEmail = UI.escapeHtml(s.solicitante_email || "");
+        const estadoTexto = UI.escapeHtml(s.estado || "Enviada");
+        const categoriaTexto = UI.escapeHtml(
+          s.categoria_ambiental || "Pendiente",
+        );
+
+        return `
+          <tr>
+            <td><strong>#${idSeguro}</strong></td>
+            <td>
+              <strong>${nombreProyecto}</strong><br />
+              <span class="table-subtext">${sector} • ${ubicacion}</span>
+            </td>
+            <td>
+              ${solicitanteNombre}<br />
+              <span class="table-subtext">${solicitanteEmail}</span>
+            </td>
+            <td>
+              <span class="${UI.getEstadoBadgeClass(s.estado)}">${estadoTexto}</span>
+            </td>
+            <td>
+              <span class="${UI.getCategoriaBadgeClass(s.categoria_ambiental)}">
+                ${categoriaTexto}${puntajeTexto}
+              </span>
+            </td>
+            <td style="min-width: 145px">
+              <small><strong>${porcentaje}%</strong> completado</small>
+              <div class="progress-wrap">
+                <div class="progress-bar" style="width: ${porcentaje}%"></div>
+              </div>
+            </td>
+            <td>
+              <span>${totalDocs} docs</span><br />
+              <span class="table-subtext">${totalObs} obs${obsAbiertas}</span>
+            </td>
+            <td>
+              <a
+                href="editar-solicitud.html?id=${encodeURIComponent(idSeguro)}"
+                class="btn btn-primary btn-sm"
+              >
+                Gestionar
+              </a>
+            </td>
+          </tr>
+        `;
+      })
+      .join("");
+
+    UI.applyStaggerReveal(tablaSolicitudes.querySelectorAll("tr"), 38);
   }
-};
+
+  async function cargarSolicitudes() {
+    const estado = filtroEstado.value;
+    const categoria = filtroCategoria.value;
+
+    const params = new URLSearchParams();
+    if (estado) params.append("estado", estado);
+    if (categoria) params.append("categoria_ambiental", categoria);
+
+    const query = params.toString();
+    const endpoint = query ? `/solicitudes?${query}` : "/solicitudes";
+
+    UI.setKpiCardsLoading(true);
+    UI.renderTableSkeleton(tablaSolicitudes, 5, 8);
+
+    try {
+      const { ok, data } = await UI.apiFetch(endpoint, { method: "GET" });
+
+      if (!ok || !data) {
+        UI.showAlert(
+          "alertaDashboard",
+          (data && data.mensaje) || "Error al cargar solicitudes ambientales.",
+          "error",
+        );
+        renderizarTablaSolicitudes([]);
+        actualizarKPIs([]);
+        return;
+      }
+
+      const lista = data.solicitudes || [];
+      renderizarTablaSolicitudes(lista);
+      actualizarKPIs(lista);
+    } catch (error) {
+      if (!String(error.message || "").includes("Sesión expirada")) {
+        UI.showAlert(
+          "alertaDashboard",
+          "Error de comunicación con el servidor al cargar los expedientes.",
+          "error",
+        );
+        renderizarTablaSolicitudes([]);
+        actualizarKPIs([]);
+      }
+    } finally {
+      UI.setKpiCardsLoading(false);
+    }
+  }
+
+  async function cargarPendientesRevision() {
+    UI.setKpiCardsLoading(true);
+    UI.renderTableSkeleton(tablaSolicitudes, 4, 8);
+
+    try {
+      const { ok, data } = await UI.apiFetch(
+        "/solicitudes/pendientes/revision",
+        { method: "GET" },
+      );
+
+      if (!ok || !data) {
+        UI.showAlert(
+          "alertaDashboard",
+          (data && data.mensaje) ||
+            "No se pudieron consultar las solicitudes pendientes.",
+          "error",
+        );
+        actualizarEstadoVistaPendientes(false);
+        return;
+      }
+
+      const lista = data.solicitudes || [];
+      renderizarTablaSolicitudes(lista);
+      actualizarKPIs(lista);
+      UI.showToast(
+        `Mostrando ${data.total ?? lista.length} solicitudes pendientes de revisión técnica (HU-13).`,
+        "info",
+        3800,
+      );
+    } catch (error) {
+      if (!String(error.message || "").includes("Sesión expirada")) {
+        UI.showAlert(
+          "alertaDashboard",
+          "Error al consultar pendientes de revisión.",
+          "error",
+        );
+      }
+    } finally {
+      UI.setKpiCardsLoading(false);
+    }
+  }
+
+  async function cargarUsuariosAdmin() {
+    UI.renderTableSkeleton(tablaUsuariosAdmin, 3, 5);
+
+    try {
+      const { ok, data } = await UI.apiFetch("/auth/usuarios", {
+        method: "GET",
+      });
+
+      if (!ok || !data || !Array.isArray(data.usuarios)) {
+        tablaUsuariosAdmin.innerHTML = `
+          <tr>
+            <td colspan="5" class="empty-state">
+              No se pudo cargar la lista de usuarios.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tablaUsuariosAdmin.innerHTML = data.usuarios
+        .map((u) => {
+          const userId = Number(u.id) || 0;
+          const nombre = UI.escapeHtml(u.nombre);
+          const email = UI.escapeHtml(u.email);
+          const rolActual = UI.escapeHtml(u.rol);
+
+          return `
+            <tr>
+              <td>#${userId}</td>
+              <td><strong>${nombre}</strong></td>
+              <td>${email}</td>
+              <td><span class="badge estado-Enviada">${rolActual}</span></td>
+              <td>
+                <div class="toolbar-actions">
+                  <select
+                    id="selectRol_${userId}"
+                    class="form-control"
+                    style="max-width: 165px; padding: 0.38rem 0.65rem"
+                    aria-label="Seleccionar rol para ${nombre}"
+                  >
+                    <option value="solicitante" ${u.rol === "solicitante" ? "selected" : ""}>solicitante</option>
+                    <option value="evaluador" ${u.rol === "evaluador" ? "selected" : ""}>evaluador</option>
+                    <option value="admin" ${u.rol === "admin" ? "selected" : ""}>admin</option>
+                  </select>
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-sm"
+                    data-action="guardar-rol"
+                    data-user-id="${userId}"
+                  >
+                    Guardar
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        })
+        .join("");
+
+      UI.applyStaggerReveal(tablaUsuariosAdmin.querySelectorAll("tr"), 35);
+    } catch (error) {
+      if (!String(error.message || "").includes("Sesión expirada")) {
+        console.error("Error cargando usuarios:", error);
+      }
+    }
+  }
+
+  async function cambiarRolUsuario(usuarioId, buttonEl) {
+    const selectEl = document.getElementById(`selectRol_${usuarioId}`);
+    if (!selectEl) return;
+    const nuevoRol = selectEl.value;
+
+    UI.setButtonLoading(buttonEl, true, "Guardando...");
+
+    try {
+      const { ok, data } = await UI.apiFetch(
+        `/auth/usuarios/${usuarioId}/rol`,
+        {
+          method: "PUT",
+          body: JSON.stringify({ rol: nuevoRol }),
+        },
+      );
+
+      if (ok && data) {
+        UI.showAlert("alertaDashboard", data.mensaje, "success");
+        await cargarUsuariosAdmin();
+      } else {
+        UI.showAlert(
+          "alertaDashboard",
+          (data && data.mensaje) || "No se pudo actualizar el rol.",
+          "error",
+        );
+        UI.setButtonLoading(buttonEl, false);
+      }
+    } catch (error) {
+      if (!String(error.message || "").includes("Sesión expirada")) {
+        UI.showAlert(
+          "alertaDashboard",
+          "Error de conexión al cambiar el rol del usuario.",
+          "error",
+        );
+        UI.setButtonLoading(buttonEl, false);
+      }
+    }
+  }
+
+  cargarSolicitudes();
+});

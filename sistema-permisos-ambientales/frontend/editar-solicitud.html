@@ -4,15 +4,41 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Expediente Ambiental | Sistema de Permisos Ambientales</title>
+    <script src="js/theme-init.js"></script>
     <link rel="stylesheet" href="css/styles.css" />
   </head>
   <body>
     <nav class="navbar">
-      <a href="dashboard.html" class="navbar-brand"
-        >🌿 MiAmbiente | Expediente Ambiental</a
-      >
+      <a href="dashboard.html" class="navbar-brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.1"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"
+            ></path>
+            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"></path>
+          </svg>
+        </span>
+        <span>MiAmbiente | Expediente Ambiental</span>
+      </a>
+
       <div class="navbar-user">
-        <span id="navUsuarioDetalle"></span>
+        <span id="navUsuarioDetalle">Usuario</span>
+        <span id="navRolDetalle" class="badge badge-rol">ROL</span>
+        <button
+          type="button"
+          class="theme-toggle"
+          data-theme-toggle
+          aria-label="Cambiar tema"
+        ></button>
         <a href="dashboard.html" class="btn btn-secondary btn-sm"
           >← Volver al Panel</a
         >
@@ -20,44 +46,53 @@
     </nav>
 
     <main class="container">
-      <div id="alertaDetalle" class="alert"></div>
+      <div
+        id="alertaDetalle"
+        class="alert"
+        role="status"
+        aria-live="polite"
+      ></div>
+
+      <div
+        id="bannerEstadoFinal"
+        class="lock-banner"
+        style="display: none"
+        role="note"
+      ></div>
 
       <!-- Encabezado Resumen del Expediente -->
-      <div class="card">
-        <div
-          class="card-header"
-          style="margin-bottom: 0.5rem; border-bottom: none; padding-bottom: 0"
-        >
+      <section class="card" data-reveal>
+        <div class="card-header card-header-plain">
           <div>
             <h2 id="tituloExpediente">Cargando expediente...</h2>
-            <p
-              id="subtituloExpediente"
-              style="color: var(--muted); font-size: 0.9rem"
-            ></p>
+            <p id="subtituloExpediente" class="card-subtitle"></p>
           </div>
-          <div
-            style="
-              display: flex;
-              gap: 0.6rem;
-              align-items: center;
-              flex-wrap: wrap;
-            "
-          >
-            <span id="badgeEstadoActual" class="badge"></span>
-            <span id="badgeCategoriaActual" class="badge"></span>
+          <div class="toolbar-actions">
+            <span id="badgeEstadoActual" class="badge estado-Borrador"
+              >Cargando...</span
+            >
+            <span id="badgeCategoriaActual" class="badge cat-Pendiente"
+              >Pendiente</span
+            >
           </div>
         </div>
-      </div>
+      </section>
 
       <div class="grid-2">
-        <!-- COLUMNA IZQUIERDA: Datos del Proyecto + Clasificación Ambiental -->
+        <!-- COLUMNA IZQUIERDA: Datos del Proyecto + Clasificación + Documentos -->
         <div>
-          <!-- 1. Datos de la Solicitud (Sprint 2: HU-07) -->
-          <div class="card">
+          <!-- 1. Datos de la Solicitud (Sprint 2: HU-06 / HU-07) -->
+          <section class="card" data-reveal>
             <div class="card-header">
-              <h3>1. Datos del Proyecto (HU-06 / HU-07)</h3>
+              <div>
+                <h3>1. Datos del Proyecto (HU-06 / HU-07)</h3>
+                <p class="card-subtitle">
+                  Información general y alcance técnico del proyecto
+                </p>
+              </div>
             </div>
-            <form id="formEditarSolicitud">
+
+            <form id="formEditarSolicitud" novalidate>
               <div class="form-group">
                 <label for="edit_nombre_proyecto">Nombre del Proyecto</label>
                 <input
@@ -67,6 +102,7 @@
                   required
                 />
               </div>
+
               <div class="grid-2">
                 <div class="form-group">
                   <label for="edit_sector">Sector</label>
@@ -87,6 +123,7 @@
                   />
                 </div>
               </div>
+
               <div class="form-group">
                 <label for="edit_tipo_permiso">Tipo de Permiso</label>
                 <input
@@ -96,6 +133,7 @@
                   required
                 />
               </div>
+
               <div class="form-group">
                 <label for="edit_descripcion">Descripción Técnica</label>
                 <textarea
@@ -105,43 +143,65 @@
                   required
                 ></textarea>
               </div>
+
               <button
                 type="submit"
                 id="btnGuardarCambios"
                 class="btn btn-primary btn-sm"
               >
-                💾 Guardar Cambios del Proyecto
+                Guardar Cambios del Proyecto
               </button>
             </form>
-          </div>
+          </section>
 
-          <!-- 2. Clasificación Ambiental Preliminar (Sprint 7: HU-24, HU-25, HU-26) -->
-          <div class="card">
+          <!-- 2. Clasificación Ambiental Preliminar (Sprint 7: HU-24 a HU-26) -->
+          <section class="card" data-reveal>
             <div class="card-header">
-              <h3>2. Clasificación Ambiental (Sprint 7: HU-24 a HU-26)</h3>
+              <div>
+                <h3>2. Clasificación Ambiental (Sprint 7: HU-24 a HU-26)</h3>
+                <p class="card-subtitle">
+                  Ponderación determinista Ley 41 de 1998 y Decreto 123
+                </p>
+              </div>
             </div>
-            <div
-              id="resumenClasificacionBox"
-              style="
-                margin-bottom: 1rem;
-                padding: 0.85rem;
-                background: #f4f9f5;
-                border-radius: 8px;
-                border: 1px solid var(--border);
-              "
-            >
-              <p id="textoDictamenClasificacion" style="font-size: 0.88rem">
-                Sin evaluación registrada aún.
+
+            <div id="resumenClasificacionBox" class="dictamen-box">
+              <div
+                class="toolbar-actions"
+                style="justify-content: space-between"
+              >
+                <strong id="tituloDictamenClasificacion"
+                  >Sin evaluación registrada aún.</strong
+                >
+                <span id="badgeDictamenDetalle" class="badge cat-Pendiente"
+                  >Pendiente</span
+                >
+              </div>
+              <div
+                class="progress-wrap"
+                style="margin-top: 0.65rem"
+                aria-hidden="true"
+              >
+                <div
+                  id="barraClasificacionDetalle"
+                  class="progress-bar"
+                  style="width: 0%"
+                ></div>
+              </div>
+              <p id="textoDictamenClasificacion">
+                Complete la matriz ambiental inferior para calcular el puntaje
+                de impacto y la categoría oficial preliminar.
               </p>
             </div>
 
-            <form id="formClasificacion">
+            <form id="formClasificacion" novalidate>
               <div class="grid-2">
                 <div class="form-group">
                   <label for="clas_hectareas">Extensión (Hectáreas)</label>
                   <input
                     type="number"
                     step="0.1"
+                    min="0"
                     id="clas_hectareas"
                     class="form-control"
                     value="5"
@@ -195,30 +255,43 @@
                   </select>
                 </div>
               </div>
+
               <div class="form-group">
-                <label
-                  style="
-                    display: inline-flex;
-                    align-items: center;
-                    gap: 0.45rem;
-                  "
-                >
-                  <input type="checkbox" id="clas_residuos" /> Manejo de
-                  residuos peligrosos
+                <label class="inline-check" for="clas_residuos">
+                  <input type="checkbox" id="clas_residuos" />
+                  <span>Manejo de residuos peligrosos</span>
                 </label>
               </div>
-              <button type="submit" class="btn btn-primary btn-sm">
-                ⚖️ Calcular / Actualizar Clasificación Ambiental
+
+              <button
+                type="submit"
+                id="btnGuardarClasificacion"
+                class="btn btn-primary btn-sm"
+              >
+                Calcular / Actualizar Clasificación Ambiental
               </button>
             </form>
-          </div>
+          </section>
 
-          <!-- 3. Gestión de Documentos Adjuntos (Sprint 3: HU-09, HU-10, HU-11) -->
-          <div class="card">
+          <!-- 3. Gestión de Documentos Adjuntos (Sprint 3: HU-09 a HU-11) -->
+          <section class="card" data-reveal>
             <div class="card-header">
-              <h3>3. Documentos Adjuntos (Sprint 3: HU-09 a HU-11)</h3>
+              <div>
+                <h3>3. Documentos Adjuntos (Sprint 3: HU-09 a HU-11)</h3>
+                <p class="card-subtitle">
+                  Acceso seguro con autenticación JWT (PDF, JPG, PNG máx. 5 MB)
+                </p>
+              </div>
+              <span id="badgeTotalDocumentos" class="badge estado-Borrador"
+                >0 archivos</span
+              >
             </div>
-            <form id="formSubirDocumento" style="margin-bottom: 1rem">
+
+            <form
+              id="formSubirDocumento"
+              style="margin-bottom: 1.15rem"
+              novalidate
+            >
               <div class="grid-2">
                 <div class="form-group">
                   <label for="tipo_documento">Tipo de Documento</label>
@@ -253,61 +326,74 @@
                   />
                 </div>
               </div>
-              <button type="submit" class="btn btn-primary btn-sm">
-                📤 Adjuntar Documento
+
+              <button
+                type="submit"
+                id="btnSubirDocumento"
+                class="btn btn-primary btn-sm"
+              >
+                Adjuntar Documento
               </button>
             </form>
 
             <div id="listaDocumentos"></div>
-          </div>
+          </section>
         </div>
 
         <!-- COLUMNA DERECHA: Checklist + Revisión/Observaciones + Historial -->
         <div>
-          <!-- 4. Checklist de Requisitos (Sprint 5: HU-18, HU-19, HU-20) -->
-          <div class="card">
+          <!-- 4. Checklist de Requisitos (Sprint 5: HU-18 a HU-20) -->
+          <section class="card" data-reveal>
             <div class="card-header">
-              <h3>
-                4. Checklist de Requisitos Legales (Sprint 5: HU-18 a HU-20)
-              </h3>
+              <div>
+                <h3>
+                  4. Checklist de Requisitos Legales (Sprint 5: HU-18 a HU-20)
+                </h3>
+                <p class="card-subtitle">
+                  Verificación normativa obligatoria de MiAmbiente
+                </p>
+              </div>
               <span id="badgeProgresoChecklist" class="badge estado-Enviada"
                 >0%</span
               >
             </div>
-            <div class="progress-wrap" style="margin-bottom: 1rem">
+
+            <div class="progress-wrap" style="margin-bottom: 1.1rem">
               <div
                 id="barraProgresoChecklist"
                 class="progress-bar"
                 style="width: 0%"
               ></div>
             </div>
+
             <div id="contenedorChecklist"></div>
-          </div>
+          </section>
 
           <!-- 5. Dictamen de Revisión y Observaciones (Sprint 4: HU-14 a HU-17) -->
-          <div class="card">
+          <section class="card" data-reveal>
             <div class="card-header">
-              <h3>
-                5. Revisión Técnica y Observaciones (Sprint 4: HU-14 a HU-17)
-              </h3>
+              <div>
+                <h3>
+                  5. Revisión Técnica y Observaciones (Sprint 4: HU-14 a HU-17)
+                </h3>
+                <p class="card-subtitle">
+                  Seguimiento de requerimientos técnicos y subsanaciones
+                </p>
+              </div>
+              <span id="badgeTotalObservaciones" class="badge estado-Borrador"
+                >0 obs</span
+              >
             </div>
 
             <!-- Formulario exclusivo para Evaluador / Admin -->
             <div
               id="panelEvaluadorRevision"
-              style="
-                display: none;
-                background: #f4f9f5;
-                padding: 1rem;
-                border-radius: 8px;
-                border: 1px solid var(--border);
-                margin-bottom: 1.2rem;
-              "
+              class="panel-soft"
+              style="display: none"
             >
-              <h4 style="margin-bottom: 0.6rem; color: var(--primary)">
-                Panel Exclusivo de Evaluador / Admin
-              </h4>
-              <form id="formCambiarEstado" style="margin-bottom: 1rem">
+              <h4>Panel Exclusivo de Evaluador / Admin</h4>
+
+              <form id="formCambiarEstado" style="margin-bottom: 0.9rem">
                 <div class="grid-2">
                   <div class="form-group">
                     <label for="nuevo_estado_revision"
@@ -335,20 +421,18 @@
                     />
                   </div>
                 </div>
-                <button type="submit" class="btn btn-primary btn-sm">
-                  ✔ Actualizar Estado Oficial
+                <button
+                  type="submit"
+                  id="btnActualizarEstado"
+                  class="btn btn-primary btn-sm"
+                >
+                  Actualizar Estado Oficial
                 </button>
               </form>
 
-              <hr
-                style="
-                  border: 0;
-                  border-top: 1px solid var(--border);
-                  margin: 0.8rem 0;
-                "
-              />
+              <hr class="divider-soft" />
 
-              <form id="formNuevaObservacion">
+              <form id="formNuevaObservacion" novalidate>
                 <div class="grid-2">
                   <div class="form-group">
                     <label for="tipo_observacion"
@@ -377,33 +461,44 @@
                     />
                   </div>
                 </div>
-                <button type="submit" class="btn btn-warning btn-sm">
-                  ➕ Registrar Observación
+                <button
+                  type="submit"
+                  id="btnRegistrarObservacion"
+                  class="btn btn-warning btn-sm"
+                >
+                  Registrar Observación
                 </button>
               </form>
             </div>
 
             <div id="listaObservaciones"></div>
-          </div>
+          </section>
 
-          <!-- 6. Línea de Tiempo / Historial y Trazabilidad (Sprint 6: HU-23, HT-16 a HT-18) -->
-          <div class="card">
+          <!-- 6. Línea de Tiempo / Historial y Trazabilidad (Sprint 6: HU-23) -->
+          <section class="card" data-reveal>
             <div class="card-header">
-              <h3>6. Línea de Tiempo y Trazabilidad (Sprint 6: HU-23)</h3>
+              <div>
+                <h3>6. Línea de Tiempo y Trazabilidad (Sprint 6: HU-23)</h3>
+                <p class="card-subtitle">
+                  Bitácora inmutable de cambios, documentos y dictámenes
+                </p>
+              </div>
               <button
                 type="button"
                 id="btnRefrescarHistorial"
                 class="btn btn-secondary btn-sm"
               >
-                🔄 Actualizar
+                Actualizar
               </button>
             </div>
+
             <div id="contenedorHistorial" class="timeline"></div>
-          </div>
+          </section>
         </div>
       </div>
     </main>
 
+    <script src="js/ui.js"></script>
     <script src="js/editar-solicitud.js"></script>
   </body>
 </html>

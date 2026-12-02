@@ -13,18 +13,18 @@ const clasificacionRoutes = require("./routes/clasificacionRoutes");
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// 1. Mitigación SecOps (Sprint 6 & 7 - HT-20 / HT-22): Ocultar firma tecnológica y cabeceras HTTP seguras
+// 1. Mitigación SecOps (Sprint 6, 7 y 8 - HT-20 / HT-22): Ocultar firma tecnológica y cabeceras HTTP seguras
 app.disable("x-powered-by");
 app.use(
   helmet({
-    contentSecurityPolicy: false, // Permite scripts inline controlados y fuentes de Google en el frontend
+    contentSecurityPolicy: false, // Permite fuentes y estilos controlados del frontend
     crossOriginResourcePolicy: { policy: "same-origin" },
   }),
 );
 
 // 2. Configuración CORS segura
 const allowedOrigins = process.env.CORS_ORIGIN
-  ? process.env.CORS_ORIGIN.split(",")
+  ? process.env.CORS_ORIGIN.split(",").map((origin) => origin.trim())
   : ["http://localhost:3000", "http://127.0.0.1:3000", "http://127.0.0.1:5500"];
 
 app.use(
@@ -77,8 +77,9 @@ app.use("/api/auth/login", authLimiter);
 app.use(express.json({ limit: "2mb" }));
 app.use(express.urlencoded({ extended: true, limit: "2mb" }));
 
-// 5. Archivos estáticos (Uploads y Frontend)
-app.use("/uploads", express.static(path.join(__dirname, "uploads")));
+// 5. Archivos estáticos del Frontend
+// Nota SecOps (Sprint 8): Se eliminó la exposición pública de /uploads.
+// Los anexos se sirven exclusivamente mediante GET /api/documentos/:id/descargar con autenticación JWT.
 app.use(express.static(path.join(__dirname, "..", "frontend")));
 
 // 6. Endpoint de salud para monitoreo y Pipeline CI/CD (Jenkins HE-07)
@@ -86,7 +87,7 @@ app.get("/api/health", (req, res) => {
   res.status(200).json({
     ok: true,
     servicio: "Sistema de Permisos Ambientales - MiAmbiente",
-    version: "2.0.0-Sprint7",
+    version: "2.1.0-Sprint8",
     timestamp: new Date().toISOString(),
   });
 });

@@ -1,47 +1,86 @@
-const API_URL = "/api";
-
 document.addEventListener("DOMContentLoaded", () => {
+  const UI = window.MiAmbienteUI;
+
+  // Si ya existe una sesión JWT válida, redirigir directamente al panel
+  if (UI.redirectIfAuthenticated("dashboard.html")) {
+    return;
+  }
+
   const formRegistro = document.getElementById("formRegistro");
   const alerta = document.getElementById("alertaRegistro");
-
-  function mostrarAlerta(mensaje, tipo = "error") {
-    alerta.textContent = mensaje;
-    alerta.className = `alert ${tipo === "success" ? "alert-success" : "alert-error"}`;
-    alerta.style.display = "block";
-  }
+  const btnSubmit = document.getElementById("btnRegistroSubmit");
+  const inputNombre = document.getElementById("nombre");
+  const inputEmail = document.getElementById("email");
+  const inputPassword = document.getElementById("password");
+  const selectRol = document.getElementById("rol");
 
   formRegistro.addEventListener("submit", async (e) => {
     e.preventDefault();
     alerta.style.display = "none";
 
-    const nombre = document.getElementById("nombre").value.trim();
-    const email = document.getElementById("email").value.trim();
-    const password = document.getElementById("password").value;
-    const rol = document.getElementById("rol").value;
+    const nombre = inputNombre.value.trim();
+    const email = inputEmail.value.trim();
+    const password = inputPassword.value;
+    const rol = selectRol.value;
+
+    if (!nombre || !email || !password) {
+      UI.showAlert(
+        alerta,
+        "Complete todos los campos obligatorios (nombre, correo y contraseña).",
+        "error",
+      );
+      return;
+    }
+
+    if (password.length < 6) {
+      UI.showAlert(
+        alerta,
+        "La contraseña debe tener al menos 6 caracteres.",
+        "error",
+      );
+      inputPassword.focus();
+      return;
+    }
+
+    UI.setButtonLoading(btnSubmit, true, "Registrando cuenta...");
 
     try {
-      const response = await fetch(`${API_URL}/auth/registro`, {
+      const { ok, data } = await UI.apiFetch("/auth/registro", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        auth: false,
+        skipAuthRedirect: true,
         body: JSON.stringify({ nombre, email, password, rol }),
       });
 
-      const data = await response.json();
-
-      if (!response.ok || !data.ok) {
-        mostrarAlerta(data.mensaje || "No se pudo completar el registro.");
+      if (!ok || !data || !data.token) {
+        UI.showAlert(
+          alerta,
+          (data && data.mensaje) || "No se pudo completar el registro.",
+          "error",
+        );
+        UI.setButtonLoading(btnSubmit, false);
         return;
       }
 
       localStorage.setItem("token", data.token);
       localStorage.setItem("usuario", JSON.stringify(data.usuario));
-      mostrarAlerta("Registro exitoso. Redirigiendo al panel...", "success");
+      UI.showAlert(
+        alerta,
+        "Registro exitoso. Redirigiendo al panel ambiental...",
+        "success",
+        2500,
+      );
 
       setTimeout(() => {
         window.location.href = "dashboard.html";
-      }, 900);
+      }, 750);
     } catch (error) {
-      mostrarAlerta("Error de conexión al intentar registrar el usuario.");
+      UI.showAlert(
+        alerta,
+        "Error de conexión al intentar registrar el usuario.",
+        "error",
+      );
+      UI.setButtonLoading(btnSubmit, false);
     }
   });
 });

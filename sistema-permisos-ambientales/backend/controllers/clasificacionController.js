@@ -1,8 +1,10 @@
 const pool = require("../config/database");
 
+const ESTADOS_FINALES = ["Aprobada", "Rechazada"];
+
 /**
  * Motor de Reglas de Impacto Ambiental (MiAmbiente - Ley 41 de 1998)
- * Calcula puntaje (0 a 100) y determina Categoría I, II o III.
+ * Calcula puntaje (0 a 100+) y determina Categoría I, II o III.
  */
 function calcularDictamenAmbiental(datos) {
   let puntaje = 0;
@@ -38,7 +40,7 @@ function calcularDictamenAmbiental(datos) {
   puntaje += ptsHidrico;
   if (ptsHidrico >= 15) {
     razones.push(
-      `Afectación hídrica ${datos.afectacion_hidrica.toUpperCase()} requiere plan de manejo de cuencas (+${ptsHidrico} pts).`,
+      `Afectación hídrica ${String(datos.afectacion_hidrica).toUpperCase()} requiere plan de manejo de cuencas (+${ptsHidrico} pts).`,
     );
   }
 
@@ -48,7 +50,7 @@ function calcularDictamenAmbiental(datos) {
   puntaje += ptsForestal;
   if (ptsForestal >= 15) {
     razones.push(
-      `Intervención sobre cobertura boscosa (${datos.afectacion_forestal.toUpperCase()}) sujeta a compensación ecológica (+${ptsForestal} pts).`,
+      `Intervención sobre cobertura boscosa (${String(datos.afectacion_forestal).toUpperCase()}) sujeta a compensación ecológica (+${ptsForestal} pts).`,
     );
   }
 
@@ -58,7 +60,7 @@ function calcularDictamenAmbiental(datos) {
   puntaje += ptsEmisiones;
   if (ptsEmisiones >= 10) {
     razones.push(
-      `Emisiones/efluentes de nivel ${datos.nivel_emisiones.toUpperCase()} requieren monitoreo continuo (+${ptsEmisiones} pts).`,
+      `Emisiones/efluentes de nivel ${String(datos.nivel_emisiones).toUpperCase()} requieren monitoreo continuo (+${ptsEmisiones} pts).`,
     );
   }
 
@@ -86,7 +88,7 @@ function calcularDictamenAmbiental(datos) {
   puntaje += ptsSocial;
   if (ptsSocial >= 8) {
     razones.push(
-      `Riesgo social ${datos.riesgo_social.toUpperCase()} exige proceso de participación ciudadana (+${ptsSocial} pts).`,
+      `Riesgo social ${String(datos.riesgo_social).toUpperCase()} exige proceso de participación ciudadana (+${ptsSocial} pts).`,
     );
   }
 
@@ -136,7 +138,7 @@ function calcularDictamenAmbiental(datos) {
 }
 
 /**
- * HU-24 y HU-25: Registrar información ambiental y obtener clasificación preliminar
+ * HU-24 y HU-25 (Endurecido Sprint 8): Registrar información ambiental y obtener clasificación preliminar
  * POST /api/solicitudes/:id/clasificacion  o  POST /api/clasificacion/:id
  */
 const evaluarClasificacionAmbiental = async (req, res) => {
@@ -172,6 +174,16 @@ const evaluarClasificacionAmbiental = async (req, res) => {
       return res.status(403).json({
         ok: false,
         mensaje: "No tiene permisos para clasificar esta solicitud.",
+      });
+    }
+
+    if (
+      req.usuario.rol === "solicitante" &&
+      ESTADOS_FINALES.includes(solicitud.estado)
+    ) {
+      return res.status(400).json({
+        ok: false,
+        mensaje: `No se puede recalcular la clasificación de una solicitud en estado '${solicitud.estado}'.`,
       });
     }
 
@@ -238,11 +250,11 @@ const evaluarClasificacionAmbiental = async (req, res) => {
       [resultado.categoria_resultante, resultado.puntaje_total, solicitudId],
     );
 
-    // Registrar en el historial de auditoría (Sprint 6: HT-16)
+    // Registrar en el historial de auditoría con IP de origen (Sprint 6/8: HT-16)
     await pool.query(
       `INSERT INTO historial_solicitudes
-        (solicitud_id, usuario_id, accion, estado_anterior, estado_nuevo, detalle)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+        (solicitud_id, usuario_id, accion, estado_anterior, estado_nuevo, detalle, ip_origen)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [
         solicitudId,
         req.usuario.id,
@@ -250,6 +262,7 @@ const evaluarClasificacionAmbiental = async (req, res) => {
         solicitud.estado,
         solicitud.estado,
         `Se calculó la clasificación preliminar: ${resultado.categoria_resultante} (${resultado.puntaje_total} pts).`,
+        req.ip || null,
       ],
     );
 

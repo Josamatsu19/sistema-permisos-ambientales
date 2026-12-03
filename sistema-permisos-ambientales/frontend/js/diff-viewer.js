@@ -1,8 +1,9 @@
 /**
- * Sprint 9 - Timeline Cinematográfica y Comparador Visual de Cambios (Diff Viewer)
+ * Sprint 9 + Tarea 6.5 - Timeline Cinematográfica, Diff Viewer y Requisitos Faltantes
  * Espacio de nombres global: window.MiAmbienteDiffViewer
  * Transforma la bitácora de historial_solicitudes en una línea de tiempo filtrable
- * con diffs visuales a nivel de campo y palabra (LCS) 100% escapados contra XSS.
+ * con diffs visuales a nivel de campo y palabra (LCS) y tarjeta destacada de
+ * documentos/requisitos faltantes cuando una solicitud se envía a corrección.
  */
 (function (global) {
   "use strict";
@@ -23,6 +24,7 @@
   const DEFINICION_FILTROS = [
     { key: "todos", label: "Todos" },
     { key: "con_diff", label: "Con Diff" },
+    { key: "faltantes", label: "Docs Faltantes" },
     { key: "estado", label: "Estados" },
     { key: "edicion", label: "Ediciones" },
     { key: "documento", label: "Documentos" },
@@ -133,7 +135,77 @@
   }
 
   /* =========================================================================
-   * 2. EXTRACTOR DE DIFFS ESTRUCTURADOS (SPRINT 9 + RETROCOMPATIBILIDAD 6-8)
+   * 2. EXTRACTOR DE DOCUMENTOS/REQUISITOS FALTANTES (TAREA 6.5)
+   * ========================================================================= */
+  function extraerDocumentosFaltantes(entry) {
+    const detalle = String((entry && entry.detalle) || "");
+    const regexFaltantes =
+      /Documentos\/requisitos pendientes por adjuntar o revisar\s*\((\d+)\):\s*([\s\S]+?)\.?\s*$/i;
+    const match = detalle.match(regexFaltantes);
+
+    if (!match) {
+      return {
+        detalleBase: detalle,
+        faltantes: [],
+      };
+    }
+
+    const bloqueListado = match[2] || "";
+    const detalleBase = detalle.slice(0, match.index).trim();
+
+    const faltantes = bloqueListado
+      .split(/\s*;\s*/)
+      .map((fragmento) => fragmento.trim())
+      .filter(Boolean)
+      .map((fragmento) => {
+        const parsed = fragmento.match(/^\[([^\]]+)\]\s*(.+)$/);
+        if (parsed) {
+          return {
+            codigo: parsed[1].trim(),
+            nombre: parsed[2].replace(/\.$/, "").trim(),
+          };
+        }
+        return {
+          codigo: "REQ",
+          nombre: fragmento.replace(/\.$/, "").trim(),
+        };
+      });
+
+    return {
+      detalleBase,
+      faltantes,
+    };
+  }
+
+  function renderMissingDocsCard(faltantes) {
+    if (!Array.isArray(faltantes) || faltantes.length === 0) return "";
+
+    const itemsHtml = faltantes
+      .map(
+        (item) => `
+          <li class="missing-docs-item">
+            <span class="missing-docs-code">${esc(item.codigo)}</span>
+            <span>${esc(item.nombre)}</span>
+          </li>
+        `,
+      )
+      .join("");
+
+    return `
+      <div class="missing-docs-card" aria-label="Documentos y requisitos pendientes por adjuntar o revisar">
+        <div class="missing-docs-header">
+          <span>Documentos / Requisitos Faltantes por Adjuntar o Revisar</span>
+          <span>${faltantes.length} ${faltantes.length === 1 ? "pendiente" : "pendientes"}</span>
+        </div>
+        <ul class="missing-docs-list">
+          ${itemsHtml}
+        </ul>
+      </div>
+    `;
+  }
+
+  /* =========================================================================
+   * 3. EXTRACTOR DE DIFFS ESTRUCTURADOS (SPRINT 9 + RETROCOMPATIBILIDAD 6-8)
    * ========================================================================= */
   function extraerDiffs(entry) {
     if (!entry) return [];
@@ -145,7 +217,6 @@
       : null;
     const estadoNuevo = entry.estado_nuevo ? String(entry.estado_nuevo) : null;
 
-    // A) Cambio real de estado del expediente
     if (estadoAnt && estadoNuevo && estadoAnt !== estadoNuevo) {
       diffs.push({
         campo: ETIQUETAS_CAMPOS.estado,
@@ -164,7 +235,6 @@
       });
     }
 
-    // B) Formato estructurado Sprint 6/9: campo: "valorAnterior" -> "valorNuevo"
     const regexCampos = /([a-zA-Z0-9_]+)\s*:\s*"([^"]*)"\s*->\s*"([^"]*)"/g;
     let match = regexCampos.exec(detalle);
     while (match !== null) {
@@ -179,7 +249,6 @@
       match = regexCampos.exec(detalle);
     }
 
-    // C) Cambio de requisito de Checklist: Requisito REQ-01 (...) marcado como CUMPLIDO/PENDIENTE
     const matchChecklist = detalle.match(
       /Requisito\s+([A-Z0-9-]+)\s*\(([^)]+)\)\s+marcado\s+como\s+(CUMPLIDO|PENDIENTE)/i,
     );
@@ -196,7 +265,6 @@
       });
     }
 
-    // D) Cambio de estado en Observación: Observación #X marcada como RESUELTA/PENDIENTE
     const matchObs = detalle.match(
       /Observaci[oó]n\s+#(\d+)\s+marcada\s+como\s+(RESUELTA|PENDIENTE)/i,
     );
@@ -212,7 +280,6 @@
       });
     }
 
-    // E) Retrocompatibilidad Sprint 7: clasificación preliminar sin formato estructurado previo
     if (
       diffs.length === 0 &&
       normalizarTexto(entry.accion).includes("clasificacion")
@@ -229,7 +296,6 @@
       }
     }
 
-    // F) Retrocompatibilidad Sprint 6: "descripcion actualizada" sin texto anterior/nuevo
     if (
       /descripcion actualizada/i.test(detalle) &&
       !diffs.some((d) => d.campo === ETIQUETAS_CAMPOS.descripcion)
@@ -245,7 +311,7 @@
   }
 
   /* =========================================================================
-   * 3. ALGORITMO WORD-DIFF (LCS) CON ESCAPE ANTI-XSS
+   * 4. ALGORITMO WORD-DIFF (LCS) CON ESCAPE ANTI-XSS
    * ========================================================================= */
   function computeWordDiff(oldText, newText) {
     const aStr = String(oldText ?? "");
@@ -259,7 +325,6 @@
     const aTokens = aStr.split(/(\s+)/).filter((t) => t.length > 0);
     const bTokens = bStr.split(/(\s+)/).filter((t) => t.length > 0);
 
-    // Salvaguarda de complejidad para textos extensos
     if (aTokens.length > MAX_LCS_TOKENS || bTokens.length > MAX_LCS_TOKENS) {
       return {
         oldHtml: `<span class="diff-del">${esc(aStr)}</span>`,
@@ -374,18 +439,22 @@
   }
 
   /* =========================================================================
-   * 4. FILTRADO Y RENDERIZADO DE LA LÍNEA DE TIEMPO CINEMATOGRÁFICA
+   * 5. FILTRADO Y RENDERIZADO DE LA LÍNEA DE TIEMPO CINEMATOGRÁFICA
    * ========================================================================= */
   function prepararEventos(historial) {
     const lista = Array.isArray(historial) ? historial : [];
     return lista.map((entry) => {
       const clasificacion = clasificarEvento(entry);
       const diffs = extraerDiffs(entry);
+      const { detalleBase, faltantes } = extraerDocumentosFaltantes(entry);
       return {
         raw: entry,
         ...clasificacion,
         diffs,
         tieneDiff: diffs.length > 0,
+        detalleBase,
+        faltantes,
+        tieneFaltantes: faltantes.length > 0,
       };
     });
   }
@@ -393,6 +462,7 @@
   function coincideFiltro(evento, filtro) {
     if (!filtro || filtro === "todos") return true;
     if (filtro === "con_diff") return evento.tieneDiff;
+    if (filtro === "faltantes") return evento.tieneFaltantes;
     if (filtro === "estado") {
       return evento.categoria === "estado" || evento.categoria === "creacion";
     }
@@ -458,7 +528,9 @@
             : String(h.fecha_registro || ""),
         );
         const ipTexto = h.ip_origen ? ` • IP: ${esc(h.ip_origen)}` : "";
-        const detalle = esc(h.detalle || "");
+        const detalleTexto = ev.tieneFaltantes
+          ? ev.detalleBase
+          : h.detalle || "";
 
         const estadoAnt = h.estado_anterior ? String(h.estado_anterior) : null;
         const estadoNuevo = h.estado_nuevo ? String(h.estado_nuevo) : null;
@@ -484,6 +556,7 @@
           `;
         }
 
+        const missingDocsHtml = renderMissingDocsCard(ev.faltantes);
         const diffCardHtml = renderDiffCard(ev.diffs);
 
         return `
@@ -497,7 +570,8 @@
               <span>${fecha}</span>
             </div>
             ${transicionHtml}
-            <p class="timeline-detail">${detalle}</p>
+            ${detalleTexto ? `<p class="timeline-detail">${esc(detalleTexto)}</p>` : ""}
+            ${missingDocsHtml}
             ${diffCardHtml}
           </article>
         `;
@@ -527,14 +601,6 @@
     });
   }
 
-  /**
-   * Punto de entrada principal para renderizar la Timeline Cinematográfica + Diff Viewer.
-   * @param {Object} options
-   * @param {HTMLElement} [options.toolbarEl] - Contenedor de chips de filtro
-   * @param {HTMLElement} options.listEl - Contenedor .timeline de eventos
-   * @param {Array} options.historial - Arreglo devuelto por GET /api/solicitudes/:id/historial
-   * @param {string} [options.activeFilter] - Filtro inicial opcional ('todos' por defecto)
-   */
   function render(options = {}) {
     const {
       toolbarEl = null,
@@ -568,6 +634,8 @@
 
   global.MiAmbienteDiffViewer = {
     clasificarEvento,
+    extraerDocumentosFaltantes,
+    renderMissingDocsCard,
     extraerDiffs,
     computeWordDiff,
     renderDiffCard,

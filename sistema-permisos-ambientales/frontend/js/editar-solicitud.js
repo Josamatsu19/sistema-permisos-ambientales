@@ -19,6 +19,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const usuarioActual = session.usuario;
   const esEvaluadorOAdmin =
     usuarioActual.rol === "evaluador" || usuarioActual.rol === "admin";
+  // Tarea 6.5 (Protección de Datos RBAC): Solo evaluador/admin pueden marcar requisitos del checklist
+  const puedeEditarChecklist = esEvaluadorOAdmin;
 
   const params = new URLSearchParams(window.location.search);
   const solicitudIdActual = params.get("id");
@@ -311,7 +313,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   /* =========================================================================
-   * SINCRONIZACIÓN CON VISOR SPLIT-SCREEN (SPRINT 9)
+   * SINCRONIZACIÓN CON VISOR SPLIT-SCREEN (SPRINT 9 + TAREA 6.5)
    * ========================================================================= */
   function obtenerTituloExpediente() {
     if (!expedienteState.solicitud) return `Expediente #${solicitudIdActual}`;
@@ -327,6 +329,7 @@ document.addEventListener("DOMContentLoaded", () => {
       progreso: expedienteState.progreso,
       observaciones: expedienteState.observaciones,
       soloLectura: expedienteState.soloLectura,
+      puedeEditarChecklist,
       puedeCrearObservacion: esEvaluadorOAdmin,
     });
   }
@@ -342,6 +345,7 @@ document.addEventListener("DOMContentLoaded", () => {
       progreso: expedienteState.progreso,
       observaciones: expedienteState.observaciones,
       soloLectura: expedienteState.soloLectura,
+      puedeEditarChecklist,
       puedeCrearObservacion: esEvaluadorOAdmin,
       tabInicial,
       onToggleChecklist: async (reqId, cumplido) =>
@@ -659,7 +663,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   /* =========================================================================
-   * DOCUMENTOS ADJUNTOS (SUBIDA CON PROGRESO REAL + SPLIT-SCREEN)
+   * DOCUMENTOS ADJUNTOS (TARJETA ANTI-OVERFLOW TAREA 6.5 + SPLIT-SCREEN)
    * ========================================================================= */
   function renderizarDocumentos(documentos) {
     const lista = Array.isArray(documentos) ? documentos : [];
@@ -691,9 +695,9 @@ document.addEventListener("DOMContentLoaded", () => {
              </button>`;
 
         return `
-          <div class="checklist-item">
-            <div>
-              <strong>${nombreSeguro}</strong><br />
+          <div class="checklist-item doc-item">
+            <div class="doc-item-header">
+              <strong class="doc-item-title">${nombreSeguro}</strong>
               <span class="checklist-desc">
                 ${tipoSeguro} • ${tamanoTexto} • ${fechaTexto}
               </span>
@@ -862,7 +866,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   /* =========================================================================
-   * CHECKLIST NORMATIVO (SINCRONIZADO CON SPLIT-SCREEN)
+   * CHECKLIST NORMATIVO (SOLO CONSULTA PARA SOLICITANTE — TAREA 6.5)
    * ========================================================================= */
   function renderizarChecklist(items, progreso) {
     const lista = Array.isArray(items) ? items : [];
@@ -883,7 +887,15 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    contenedorChecklist.innerHTML = lista
+    const notaInformativaHtml = !puedeEditarChecklist
+      ? `<div class="checklist-readonly-note" role="note">
+           <span>
+             <strong>Guía de documentos requeridos:</strong> Estos son los requisitos oficiales que debe adjuntar para la evaluación. Por protección de datos, solo el evaluador técnico de MiAmbiente puede marcar su verificación.
+           </span>
+         </div>`
+      : "";
+
+    const itemsHtml = lista
       .map((item) => {
         const reqId = Number(item.id) || 0;
         const cumplido = Number(item.cumplido) === 1;
@@ -894,6 +906,31 @@ document.addEventListener("DOMContentLoaded", () => {
           ? `<br /><span class="checklist-desc">Verificado por: ${UI.escapeHtml(item.verificado_por_nombre)}</span>`
           : "";
 
+        if (!puedeEditarChecklist) {
+          return `
+            <div class="checklist-item checklist-item--readonly ${cumplido ? "cumplido" : ""}">
+              <div>
+                <div class="checklist-label checklist-label--readonly">
+                  <span
+                    class="checklist-status-icon ${cumplido ? "checklist-status-icon--done" : "checklist-status-icon--pending"}"
+                    aria-hidden="true"
+                  >
+                    ${cumplido ? "✓" : "!"}
+                  </span>
+                  <span>
+                    <strong>[${codigo}] ${nombre}</strong><br />
+                    <span class="checklist-desc">${descripcion}</span>
+                    ${verificadoPor}
+                  </span>
+                </div>
+              </div>
+              <span class="badge ${cumplido ? "estado-Aprobada" : "estado-Con-Observaciones"}">
+                ${cumplido ? "Verificado" : "Pendiente"}
+              </span>
+            </div>
+          `;
+        }
+
         return `
           <div class="checklist-item ${cumplido ? "cumplido" : ""}">
             <div>
@@ -902,7 +939,6 @@ document.addEventListener("DOMContentLoaded", () => {
                   type="checkbox"
                   data-requisito-id="${reqId}"
                   ${cumplido ? "checked" : ""}
-                  ${expedienteState.soloLectura ? "disabled" : ""}
                   style="margin-top: 0.22rem"
                 />
                 <span>
@@ -920,6 +956,8 @@ document.addEventListener("DOMContentLoaded", () => {
       })
       .join("");
 
+    contenedorChecklist.innerHTML = `${notaInformativaHtml}${itemsHtml}`;
+
     UI.applyStaggerReveal(
       contenedorChecklist.querySelectorAll(".checklist-item"),
       35,
@@ -927,7 +965,13 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   async function ejecutarToggleChecklist(requisitoId, cumplido) {
-    if (expedienteState.soloLectura) return false;
+    if (!puedeEditarChecklist) {
+      UI.showToast(
+        "Solo el evaluador técnico o administrador puede verificar requisitos del checklist.",
+        "warning",
+      );
+      return false;
+    }
 
     try {
       const { ok, data } = await UI.apiFetch(
@@ -977,7 +1021,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   async function alternarRequisitoChecklist(requisitoId, cumplido, checkboxEl) {
-    if (expedienteState.soloLectura) {
+    if (!puedeEditarChecklist) {
       checkboxEl.checked = !cumplido;
       return;
     }
@@ -1209,7 +1253,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   /* =========================================================================
-   * LÍNEA DE TIEMPO CINEMATOGRÁFICA + DIFF VIEWER (SPRINT 9)
+   * LÍNEA DE TIEMPO CINEMATOGRÁFICA + DIFF VIEWER + FALTANTES (SPRINT 9 / 6.5)
    * ========================================================================= */
   async function cargarHistorial(mostrarSkeleton = false) {
     if (mostrarSkeleton) {

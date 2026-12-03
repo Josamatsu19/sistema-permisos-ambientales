@@ -1,9 +1,11 @@
 /* ============================================================================
- * SISTEMA DE DISEÑO BIO-INSPIRADO - MiAmbiente Digital (Sprints 8 & 9)
+ * SISTEMA DE DISEÑO BIO-INSPIRADO - MiAmbiente Digital (Sprints 8, 9 & 6.5)
  * Sprint 8: Tokens dinámicos Claro/Oscuro, Glassmorphism, Micro-interacciones,
  *           Skeleton Loaders, Staggered Reveal y Tarjetas KPI con Anillos SVG.
  * Sprint 9: Wizard Interactivo + Live Impact Meter SVG, Dropzone Magnética,
  *           Visor Documental Split-Screen y Timeline Cinematográfica + Diff Viewer.
+ * Tarea 6.5: Contención responsiva de tarjetas documentales, Checklist solo
+ *            lectura para solicitante y tarjeta de requisitos faltantes en Timeline.
  * ============================================================================ */
 
 :root {
@@ -503,6 +505,7 @@ a:hover {
   box-shadow: var(--shadow), var(--glass-highlight);
   padding: 1.55rem;
   margin-bottom: 1.5rem;
+  min-width: 0;
   transition:
     box-shadow var(--transition-base),
     border-color var(--transition-base);
@@ -675,10 +678,18 @@ input[type="checkbox"] {
   gap: 1.15rem;
 }
 
+.grid-2 > * {
+  min-width: 0;
+}
+
 .grid-3 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 1rem;
+}
+
+.grid-3 > * {
+  min-width: 0;
 }
 
 .toolbar-actions {
@@ -1139,22 +1150,32 @@ tbody tr:hover:not(.skeleton-row) {
 }
 
 /* ============================================================================
- * CHECKLIST, DOCUMENTOS Y OBSERVACIONES
+ * CHECKLIST, DOCUMENTOS (ANTI-OVERFLOW TAREA 6.5) Y OBSERVACIONES
  * ============================================================================ */
 .checklist-item {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
   padding: 0.85rem 0.95rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   margin-bottom: 0.65rem;
   background: var(--surface-subtle);
+  max-width: 100%;
+  min-width: 0;
   transition:
     background-color var(--transition-fast),
     border-color var(--transition-fast),
     transform var(--transition-fast);
+}
+
+.checklist-item > div:first-child {
+  flex: 1 1 210px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .checklist-item:hover {
@@ -1167,11 +1188,90 @@ tbody tr:hover:not(.skeleton-row) {
   border-color: var(--success-border);
 }
 
+.checklist-item--readonly {
+  cursor: default;
+}
+
+.checklist-item--readonly:hover {
+  transform: none;
+}
+
+/* Tarjeta dedicada para Documentos Adjuntos (garantiza 0 desbordamiento horizontal) */
+.doc-item {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.7rem;
+}
+
+.doc-item > div:first-child {
+  flex: 0 0 auto;
+  width: 100%;
+}
+
+.doc-item-header {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.doc-item-title {
+  display: block;
+  color: var(--text-strong);
+  line-height: 1.35;
+  margin-bottom: 0.2rem;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
 .checklist-label {
   display: flex;
   align-items: flex-start;
   gap: 0.65rem;
   cursor: pointer;
+}
+
+.checklist-label--readonly {
+  cursor: default;
+}
+
+.checklist-status-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 0.75rem;
+  font-weight: 800;
+  flex-shrink: 0;
+  margin-top: 0.1rem;
+  border: 1px solid transparent;
+}
+
+.checklist-status-icon--done {
+  background: var(--success-bg);
+  color: var(--success-text);
+  border-color: var(--success-border);
+}
+
+.checklist-status-icon--pending {
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  border-color: var(--warning-border);
+}
+
+.checklist-readonly-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding: 0.68rem 0.85rem;
+  border-radius: var(--radius-sm);
+  background: var(--info-bg);
+  color: var(--info-text);
+  border: 1px solid var(--info-border);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  margin-bottom: 0.9rem;
 }
 
 .checklist-desc {
@@ -1181,13 +1281,21 @@ tbody tr:hover:not(.skeleton-row) {
 
 .doc-actions {
   display: flex;
+  align-items: center;
   gap: 0.45rem;
-  flex-shrink: 0;
   flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.doc-item .doc-actions {
+  width: 100%;
+  padding-top: 0.65rem;
+  border-top: 1px dashed var(--border);
 }
 
 /* ============================================================================
- * LÍNEA DE TIEMPO BASE (SPRINT 6) Y CINEMATOGRÁFICA + DIFF VIEWER (SPRINT 9)
+ * LÍNEA DE TIEMPO BASE (SPRINT 6), CINEMATOGRÁFICA + DIFF VIEWER (SPRINT 9)
+ * Y BLOQUE DE DOCUMENTOS FALTANTES (TAREA 6.5)
  * ============================================================================ */
 .timeline-toolbar {
   display: flex;
@@ -1386,7 +1494,61 @@ tbody tr:hover:not(.skeleton-row) {
 .timeline-detail {
   font-size: 0.88rem;
   color: var(--text);
+  overflow-wrap: anywhere;
   word-break: break-word;
+}
+
+/* Tarjeta destacada de Documentos/Requisitos Faltantes al enviar a Corrección (Tarea 6.5) */
+.missing-docs-card {
+  margin-top: 0.65rem;
+  border: 1px solid var(--warning-border);
+  border-left: 4px solid var(--warning);
+  border-radius: var(--radius-sm);
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  overflow: hidden;
+}
+
+.missing-docs-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding: 0.48rem 0.75rem;
+  border-bottom: 1px solid var(--warning-border);
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.missing-docs-list {
+  list-style: none;
+  padding: 0.55rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.missing-docs-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.48rem;
+  font-size: 0.83rem;
+  line-height: 1.4;
+}
+
+.missing-docs-code {
+  display: inline-block;
+  padding: 0.08rem 0.42rem;
+  border-radius: 5px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: var(--surface-solid);
+  color: var(--warning-text);
+  border: 1px solid var(--warning-border);
+  flex-shrink: 0;
 }
 
 /* Comparador Visual de Cambios (Diff Viewer - Sprint 9) */
@@ -1442,6 +1604,7 @@ tbody tr:hover:not(.skeleton-row) {
   border-radius: 6px;
   font-size: 0.83rem;
   line-height: 1.45;
+  overflow-wrap: anywhere;
   word-break: break-word;
 }
 

@@ -140,6 +140,34 @@ async function asegurarChecklistInicial(solicitudId) {
 }
 
 /**
+ * Helper Tarea 6.5: Obtener requisitos/documentos pendientes de cumplimiento en una solicitud
+ */
+async function obtenerRequisitosPendientes(solicitudId) {
+  await asegurarChecklistInicial(solicitudId);
+  const [pendientes] = await pool.query(
+    `SELECT id, codigo_requisito, nombre_requisito
+     FROM checklist_requisitos
+     WHERE solicitud_id = ? AND cumplido = 0
+     ORDER BY id ASC`,
+    [solicitudId],
+  );
+  return pendientes;
+}
+
+/**
+ * Helper Tarea 6.5: Formatear el listado de documentos/requisitos faltantes para historial y observaciones
+ */
+function formatearResumenFaltantes(pendientes) {
+  if (!Array.isArray(pendientes) || pendientes.length === 0) {
+    return "";
+  }
+  const listado = pendientes
+    .map((item) => `[${item.codigo_requisito}] ${item.nombre_requisito}`)
+    .join("; ");
+  return `Documentos/requisitos pendientes por adjuntar o revisar (${pendientes.length}): ${listado}.`;
+}
+
+/**
  * Helper Sprint 5 (HU-20): Calcular el resumen de progreso del checklist
  */
 function calcularProgresoChecklist(items) {
@@ -656,13 +684,16 @@ const consultarEstadoSolicitud = async (req, res) => {
 };
 
 /**
- * Sprint 4 - HU-14 y HU-17 / Sprint 6 - HT-17: Revisar solicitud y cambiar estado (Evaluador / Admin)
+ * Sprint 4 - HU-14 y HU-17 / Sprint 6 - HT-17 / Tarea 6.5:
+ * Revisar solicitud y cambiar estado (Evaluador / Admin).
+ * Al enviar a corrección ('Con Observaciones'), especifica en la línea de tiempo y en observaciones
+ * exactamente qué documentos/requisitos del checklist faltan por adjuntar o revisar.
  */
 const actualizarEstadoSolicitud = async (req, res) => {
   try {
     const { id } = req.params;
     const { estado, comentario, motivo } = req.body;
-    const justificacion = comentario || motivo || "";
+    const justificacion = String(comentario || motivo || "").trim();
 
     if (!estado || !ESTADOS_VALIDOS.includes(estado)) {
       return res.status(400).json({
@@ -690,25 +721,52 @@ const actualizarEstadoSolicitud = async (req, res) => {
       [estado, req.usuario.id, id],
     );
 
-    // Si se incluye un comentario/dictamen al cambiar el estado, lo guardamos también en observaciones
-    if (justificacion.trim().length > 0) {
+    // Si se envía a corrección ('Con Observaciones'), recopilar requisitos/documentos pendientes del checklist
+    let requisitosPendientes = [];
+    let resumenFaltantes = "";
+    if (estado === "Con Observaciones") {
+      requisitosPendientes = await obtenerRequisitosPendientes(id);
+      resumenFaltantes = formatearResumenFaltantes(requisitosPendientes);
+    }
+
+    // Registrar dictamen o requerimiento automático en observaciones_solicitud
+    if (justificacion.length > 0) {
+      const textoObservacion = resumenFaltantes
+        ? `${justificacion} — ${resumenFaltantes}`
+        : justificacion;
       await pool.query(
         `INSERT INTO observaciones_solicitud (solicitud_id, usuario_id, tipo, comentario)
          VALUES (?, ?, 'Dictamen de Evaluación', ?)`,
-        [id, req.usuario.id, justificacion.trim()],
+        [id, req.usuario.id, textoObservacion],
+      );
+    } else if (estado === "Con Observaciones" && resumenFaltantes) {
+      await pool.query(
+        `INSERT INTO observaciones_solicitud (solicitud_id, usuario_id, tipo, comentario)
+         VALUES (?, ?, 'Requerimiento Legal', ?)`,
+        [id, req.usuario.id, resumenFaltantes],
       );
     }
 
-    // Registrar cambio de estado en bitácora (Sprint 6: HT-17)
+    // Construir detalle completo para la línea de tiempo de auditoría (HT-17 + Tarea 6.5)
+    let detalleHistorial = justificacion
+      ? `Estado cambiado de '${estadoAnterior}' a '${estado}'. Dictamen: ${justificacion}`
+      : `Estado cambiado de '${estadoAnterior}' a '${estado}' por ${req.usuario.nombre} (${req.usuario.rol}).`;
+
+    if (estado === "Con Observaciones") {
+      if (resumenFaltantes) {
+        detalleHistorial = `${detalleHistorial} ${resumenFaltantes}`;
+      } else {
+        detalleHistorial = `${detalleHistorial} Todos los requisitos del checklist legal están verificados; revisar observaciones técnicas emitidas.`;
+      }
+    }
+
     await registrarHistorial({
       solicitud_id: id,
       usuario_id: req.usuario.id,
       accion: "Cambio de Estado por Revisión",
       estado_anterior: estadoAnterior,
       estado_nuevo: estado,
-      detalle: justificacion.trim()
-        ? `Estado cambiado de '${estadoAnterior}' a '${estado}'. Dictamen: ${justificacion.trim()}`
-        : `Estado cambiado de '${estadoAnterior}' a '${estado}' por ${req.usuario.nombre} (${req.usuario.rol}).`,
+      detalle: detalleHistorial,
       ip_origen: req.ip,
     });
 
@@ -721,6 +779,7 @@ const actualizarEstadoSolicitud = async (req, res) => {
       ok: true,
       mensaje: `El estado de la solicitud se actualizó a '${estado}'.`,
       solicitud: solicitudActualizada[0],
+      requisitos_pendientes: requisitosPendientes,
     });
   } catch (error) {
     console.error("Error en actualizarEstadoSolicitud:", error);
@@ -732,7 +791,8 @@ const actualizarEstadoSolicitud = async (req, res) => {
 };
 
 /**
- * Sprint 4 - HU-15 / Sprint 6 - HT-18: Registrar una observación técnica en una solicitud
+ * Sprint 4 - HU-15 / Sprint 6 - HT-18 / Tarea 6.5: Registrar una observación técnica en una solicitud
+ * Si la observación envía el expediente a 'Con Observaciones', detalla en el historial los documentos faltantes.
  */
 const agregarObservacion = async (req, res) => {
   try {
@@ -792,14 +852,23 @@ const agregarObservacion = async (req, res) => {
       ]);
     }
 
-    // Trazabilidad de observaciones en bitácora (Sprint 6: HT-18)
+    let detalleObservacion = `Observación #${resultado.insertId}: "${comentario.trim()}"`;
+    if (estadoNuevo === "Con Observaciones") {
+      const pendientes = await obtenerRequisitosPendientes(id);
+      const resumenFaltantes = formatearResumenFaltantes(pendientes);
+      if (resumenFaltantes) {
+        detalleObservacion = `${detalleObservacion} ${resumenFaltantes}`;
+      }
+    }
+
+    // Trazabilidad de observaciones en bitácora (Sprint 6: HT-18 + Tarea 6.5)
     await registrarHistorial({
       solicitud_id: id,
       usuario_id: req.usuario.id,
       accion: `Registro de ${tipoObservacion}`,
       estado_anterior: solicitud.estado,
       estado_nuevo: estadoNuevo,
-      detalle: `Observación #${resultado.insertId}: "${comentario.trim()}"`,
+      detalle: detalleObservacion,
       ip_origen: req.ip,
     });
 
@@ -1018,10 +1087,20 @@ const obtenerChecklist = async (req, res) => {
 };
 
 /**
- * Sprint 5 - HU-19 (Endurecido Sprint 8): Marcar un requisito del checklist como cumplido / no cumplido
+ * Sprint 5 - HU-19 (Endurecido Tarea 6.5 - Protección de Datos RBAC):
+ * Marcar un requisito del checklist como cumplido / no cumplido.
+ * Reservado exclusivamente a Evaluadores y Administradores.
  */
 const actualizarItemChecklist = async (req, res) => {
   try {
+    if (!["evaluador", "admin"].includes(req.usuario.rol)) {
+      return res.status(403).json({
+        ok: false,
+        mensaje:
+          "Acceso restringido. Solo los evaluadores o administradores pueden verificar y marcar requisitos del checklist legal.",
+      });
+    }
+
     const { id, requisitoId } = req.params;
     const { cumplido, observacion_verificacion } = req.body;
 
@@ -1037,26 +1116,6 @@ const actualizarItemChecklist = async (req, res) => {
     }
 
     const solicitud = solicitudes[0];
-
-    if (
-      req.usuario.rol === "solicitante" &&
-      Number(solicitud.usuario_id) !== Number(req.usuario.id)
-    ) {
-      return res.status(403).json({
-        ok: false,
-        mensaje: "No tiene permisos sobre esta solicitud.",
-      });
-    }
-
-    if (
-      req.usuario.rol === "solicitante" &&
-      ESTADOS_FINALES.includes(solicitud.estado)
-    ) {
-      return res.status(400).json({
-        ok: false,
-        mensaje: `No se puede modificar el checklist de una solicitud en estado '${solicitud.estado}'.`,
-      });
-    }
 
     const [items] = await pool.query(
       "SELECT * FROM checklist_requisitos WHERE id = ? AND solicitud_id = ?",

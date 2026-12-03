@@ -52,14 +52,17 @@ router.patch(
   solicitudController.resolverObservacion,
 );
 
-// Sprint 5 (HU-18, HU-19, HU-20): Checklist de requisitos y progreso
+// Sprint 5 (HU-18, HU-19, HU-20) + Tarea 6.5 (Protección de Datos RBAC):
+// Solicitante puede consultar (GET) qué requisitos debe adjuntar; solo Evaluador/Admin pueden marcar cumplimiento.
 router.get("/:id/checklist", solicitudController.obtenerChecklist);
 router.patch(
   "/:id/checklist/:requisitoId",
+  autorizarRoles("evaluador", "admin"),
   solicitudController.actualizarItemChecklist,
 );
 router.put(
   "/:id/checklist/:requisitoId",
+  autorizarRoles("evaluador", "admin"),
   solicitudController.actualizarItemChecklist,
 );
 

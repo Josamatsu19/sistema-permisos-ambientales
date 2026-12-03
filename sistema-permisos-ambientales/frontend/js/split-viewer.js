@@ -1,8 +1,9 @@
 /**
- * Sprint 9 - Visor Documental Split-Screen (Documento + Checklist/Observaciones en Vivo)
+ * Sprint 9 + Tarea 6.5 - Visor Documental Split-Screen (Documento + Checklist/Observaciones)
  * Espacio de nombres global: window.MiAmbienteSplitViewer
  * Permite revisar PDFs e imágenes (autenticados vía JWT Blob) lado a lado con el
- * Checklist Normativo y las Observaciones sin cambiar de pestaña ni exponer /uploads.
+ * Checklist Normativo (editable solo para evaluador/admin; consulta para solicitante)
+ * y las Observaciones sin cambiar de pestaña ni exponer /uploads.
  */
 (function (global) {
   "use strict";
@@ -25,6 +26,7 @@
     progreso: null,
     observaciones: [],
     soloLectura: false,
+    puedeEditarChecklist: false,
     puedeCrearObservacion: false,
     activeEvalTab: "checklist",
     mobilePane: "doc",
@@ -284,14 +286,12 @@
 
     btnClose.addEventListener("click", close);
 
-    // Cerrar al hacer clic fuera del shell modal
     overlayEl.addEventListener("click", (event) => {
       if (event.target === overlayEl) {
         close();
       }
     });
 
-    // Selector desplegable de documentos
     docSelect.addEventListener("change", () => {
       const selectedId = Number(docSelect.value);
       if (selectedId && selectedId !== Number(state.activeDocId)) {
@@ -305,7 +305,6 @@
     btnPrev.addEventListener("click", () => navegarDocumento(-1));
     btnNext.addEventListener("click", () => navegarDocumento(1));
 
-    // Controles de zoom para imágenes
     btnZoomOut.addEventListener("click", () =>
       ajustarZoom(state.zoom - ZOOM_STEP),
     );
@@ -314,7 +313,6 @@
     );
     btnZoomReset.addEventListener("click", () => ajustarZoom(100));
 
-    // Abrir en pestaña o descargar aprovechando el Blob ya cargado si coincide
     btnOpenTab.addEventListener("click", () =>
       ejecutarAccionArchivo("ver", btnOpenTab),
     );
@@ -322,7 +320,6 @@
       ejecutarAccionArchivo("descargar", btnDownload),
     );
 
-    // Pestañas del panel derecho (Checklist / Observaciones)
     overlayEl.querySelectorAll("[data-split-eval-tab]").forEach((tabBtn) => {
       tabBtn.addEventListener("click", () => {
         const nextTab = tabBtn.dataset.splitEvalTab;
@@ -333,7 +330,6 @@
       });
     });
 
-    // Conmutador móvil (Documento / Evaluación)
     overlayEl.querySelectorAll("[data-split-mobile-pane]").forEach((mobBtn) => {
       mobBtn.addEventListener("click", () => {
         const pane = mobBtn.dataset.splitMobilePane;
@@ -343,14 +339,14 @@
       });
     });
 
-    // Delegación de eventos dentro del panel de evaluación (Checklist + Observaciones)
+    // Delegación Checklist (solo activo para evaluador/admin)
     evalScroll.addEventListener("change", async (event) => {
       const checkbox = event.target.closest("input[data-split-requisito-id]");
       if (!checkbox) return;
 
       const reqId = Number(checkbox.dataset.splitRequisitoId);
       const checked = checkbox.checked;
-      if (!reqId || state.soloLectura) {
+      if (!reqId || !state.puedeEditarChecklist) {
         checkbox.checked = !checked;
         return;
       }
@@ -376,6 +372,7 @@
       }
     });
 
+    // Delegación Observaciones (subsanar/reabrir)
     evalScroll.addEventListener("click", async (event) => {
       const obsBtn = event.target.closest("[data-split-obs-id]");
       if (!obsBtn) return;
@@ -397,6 +394,7 @@
       }
     });
 
+    // Formulario rápido de Observación dentro del visor (evaluador/admin)
     evalScroll.addEventListener("submit", async (event) => {
       const form = event.target.closest("#splitFormNuevaObservacion");
       if (!form) return;
@@ -523,7 +521,6 @@
     const doc = getDocumentoActivo();
     if (!doc) return;
 
-    // Reutilizar el Blob ya descargado si pertenece al documento activo
     if (
       activeBlobResource &&
       Number(activeBlobResource.docId) === Number(doc.id) &&
@@ -581,7 +578,7 @@
         <div class="split-doc-placeholder">
           <h3>Aún no hay anexos técnicos</h3>
           <p style="margin-top: 0.45rem">
-            Arrastre un archivo PDF, JPG o PNG en la zona de carga del expediente para revisarlo aquí lado a lado con el checklist legal.
+            Arrastre un archivo PDF, JPG o PNG en la zona de carga del expediente para revisarlo aquí lado a lado con los requisitos legales.
           </p>
         </div>
       `;
@@ -608,7 +605,6 @@
     try {
       const recurso = await UI.fetchDocumentoBlob(doc.id, "ver");
 
-      // Protección contra condiciones de carrera si el usuario cambió de documento o cerró el modal
       if (currentToken !== loadSequence || !state.isOpen) {
         recurso.revoke();
         return;
@@ -719,11 +715,6 @@
         <div class="progress-wrap">
           <div class="progress-bar" style="width: ${pct}%"></div>
         </div>
-        ${
-          state.soloLectura
-            ? `<p class="table-subtext" style="margin-top: 0.45rem">Expediente en estado final: modo solo lectura.</p>`
-            : ""
-        }
       `;
 
       if (!state.checklist.length) {
@@ -731,13 +722,46 @@
         return;
       }
 
-      scrollEl.innerHTML = state.checklist
+      const notaInformativa = !state.puedeEditarChecklist
+        ? `<div class="checklist-readonly-note" role="note">
+             <span>
+               <strong>Documentos exigidos (solo consulta):</strong> únicamente el evaluador técnico de MiAmbiente puede verificar y marcar requisitos como cumplidos.
+             </span>
+           </div>`
+        : "";
+
+      const itemsHtml = state.checklist
         .map((item) => {
           const reqId = Number(item.id) || 0;
           const cumplido = Number(item.cumplido) === 1;
           const verificado = item.verificado_por_nombre
             ? `<br /><span class="checklist-desc">Verificado por: ${esc(item.verificado_por_nombre)}</span>`
             : "";
+
+          if (!state.puedeEditarChecklist) {
+            return `
+              <div class="checklist-item checklist-item--readonly ${cumplido ? "cumplido" : ""}">
+                <div>
+                  <div class="checklist-label checklist-label--readonly">
+                    <span
+                      class="checklist-status-icon ${cumplido ? "checklist-status-icon--done" : "checklist-status-icon--pending"}"
+                      aria-hidden="true"
+                    >
+                      ${cumplido ? "✓" : "!"}
+                    </span>
+                    <span>
+                      <strong>[${esc(item.codigo_requisito)}] ${esc(item.nombre_requisito)}</strong><br />
+                      <span class="checklist-desc">${esc(item.descripcion_requisito || "")}</span>
+                      ${verificado}
+                    </span>
+                  </div>
+                </div>
+                <span class="badge ${cumplido ? "estado-Aprobada" : "estado-Con-Observaciones"}">
+                  ${cumplido ? "Verificado" : "Pendiente"}
+                </span>
+              </div>
+            `;
+          }
 
           return `
             <div class="checklist-item ${cumplido ? "cumplido" : ""}">
@@ -747,7 +771,6 @@
                     type="checkbox"
                     data-split-requisito-id="${reqId}"
                     ${cumplido ? "checked" : ""}
-                    ${state.soloLectura ? "disabled" : ""}
                     style="margin-top: 0.2rem"
                   />
                   <span>
@@ -765,6 +788,7 @@
         })
         .join("");
 
+      scrollEl.innerHTML = `${notaInformativa}${itemsHtml}`;
       return;
     }
 
@@ -876,6 +900,10 @@
       ? config.observaciones.slice()
       : [];
     state.soloLectura = Boolean(config.soloLectura);
+    state.puedeEditarChecklist =
+      typeof config.puedeEditarChecklist === "boolean"
+        ? config.puedeEditarChecklist
+        : !state.soloLectura;
     state.puedeCrearObservacion = Boolean(config.puedeCrearObservacion);
     state.activeEvalTab = config.tabInicial || "checklist";
     state.mobilePane = "doc";
@@ -940,6 +968,10 @@
 
     if (typeof partial.soloLectura === "boolean") {
       state.soloLectura = partial.soloLectura;
+    }
+
+    if (typeof partial.puedeEditarChecklist === "boolean") {
+      state.puedeEditarChecklist = partial.puedeEditarChecklist;
     }
 
     if (typeof partial.puedeCrearObservacion === "boolean") {

@@ -1,0 +1,636 @@
+/* ============================================================================
+ * SPRINT 10 (TRACK 4) — CERTIFICACIÓN WCAG 2.1 AA/AAA Y RENDIMIENTO 60 FPS
+ * Archivo aditivo: cargar después de css/styles.css (sin modificar styles.css).
+ * Cubre: Skip Link, SR-Only, Contraste AA/AAA (Claro/Oscuro), prefers-contrast,
+ *        forced-colors (Windows High Contrast), Foco Dual, Áreas Táctiles 44px,
+ *        Composición GPU 60 FPS y prefers-reduced-motion.
+ * ============================================================================ */
+
+/* ============================================================================
+ * 1. UTILIDADES DE ACCESIBILIDAD (SR-ONLY, SKIP LINK Y BOTÓN ALTO CONTRASTE)
+ * ============================================================================ */
+.sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 2000;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.7rem 1.1rem;
+  border-radius: var(--radius-sm, 8px);
+  background: #081e17;
+  color: #ffffff;
+  border: 2px solid #bef264;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  transform: translate3d(0, -160%, 0);
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  transform: translate3d(0, 0, 0);
+  color: #ffffff;
+  outline: 3px solid #ffffff;
+  outline-offset: 2px;
+}
+
+main[tabindex="-1"]:focus {
+  outline: none;
+}
+
+/* Botón compacto de Alto Contraste AAA (inyectado por a11y-enhancer.js) */
+.contrast-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.38rem;
+  padding: 0.42rem 0.74rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.1);
+  color: #f4fbf7;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    transform 160ms ease;
+}
+
+.contrast-toggle:hover {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(190, 242, 100, 0.65);
+  transform: translateY(-1px);
+}
+
+.contrast-toggle:active {
+  transform: scale(0.96);
+}
+
+.contrast-toggle[aria-pressed="true"] {
+  background: #bef264;
+  color: #041d15;
+  border-color: #ffffff;
+}
+
+.contrast-toggle-floating {
+  position: fixed;
+  top: 1.2rem;
+  right: 8.6rem;
+  z-index: 120;
+  background: rgba(11, 44, 34, 0.72);
+  border-color: rgba(255, 255, 255, 0.34);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+}
+
+.contrast-toggle-floating[aria-pressed="true"] {
+  background: #bef264;
+  color: #041d15;
+}
+
+/* ============================================================================
+ * 2. CORRECCIÓN DE CONTRASTE WCAG 2.1 AA EN MODO ESTÁNDAR
+ * ============================================================================ */
+:root:not([data-theme="dark"]) {
+  /* #8f5100 sobre #ffffff = 6.27:1 (corrige #b86f09 que quedaba en ~3.9:1) */
+  --warning: #8f5100;
+  /* #a61b1b sobre #ffffff = 7.51:1 (alcanza AAA en botón de peligro) */
+  --danger: #a61b1b;
+  /* Refuerzo de contraste para textos secundarios sobre superficies suaves */
+  --muted: #3b554a;
+}
+
+:root:not([data-theme="dark"]) .btn-warning {
+  background-color: var(--warning);
+  color: #ffffff;
+}
+
+:root:not([data-theme="dark"]) .btn-danger {
+  background-color: var(--danger);
+  color: #ffffff;
+}
+
+/* Mejor separación visual de enlaces dentro de contenido */
+.auth-footer a,
+.card a:not(.btn) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1.5px;
+}
+
+/* ============================================================================
+ * 3. ANILLO DE FOCO DUAL DE ALTO CONTRASTE (WCAG 2.4.7 / 2.4.11)
+ * ============================================================================ */
+:is(
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  summary,
+  [tabindex]:not([tabindex="-1"]),
+  [role="button"],
+  [role="tab"]
+):focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+  box-shadow:
+    0 0 0 2px var(--surface-solid),
+    0 0 0 5px var(--primary);
+}
+
+/* Sobre la barra superior y el modal oscuro, garantizar contraste > 10:1 */
+.navbar :focus-visible,
+.split-modal-header :focus-visible,
+.theme-toggle-floating:focus-visible,
+.contrast-toggle-floating:focus-visible {
+  outline: 3px solid #bef264;
+  outline-offset: 2px;
+  box-shadow:
+    0 0 0 2px #081e17,
+    0 0 0 5px #bef264;
+}
+
+.form-control:focus-visible {
+  outline: 2.5px solid var(--primary);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 4px var(--ring-focus);
+}
+
+/* Evitar que el navbar sticky tape elementos enfocados al hacer scroll con Tab */
+[id],
+section,
+form,
+input,
+select,
+textarea,
+button,
+a {
+  scroll-margin-top: 5.5rem;
+}
+
+/* ============================================================================
+ * 4. MODO ALTO CONTRASTE WCAG AAA (>= 7:1) — MANUAL Y PREFERENCIA DEL SO
+ * ============================================================================ */
+[data-contrast="high"]:not([data-theme="dark"]) {
+  --primary: #073324;
+  --primary-light: #0b4a34;
+  --primary-hover: #05261b;
+  --accent: #2c6e1b;
+  --accent-soft: rgba(7, 51, 36, 0.14);
+
+  --bg: #ffffff;
+  --bg-gradient: none;
+  --surface: #ffffff;
+  --surface-solid: #ffffff;
+  --surface-subtle: #f2f6f3;
+  --surface-elevated: #ffffff;
+  --surface-hover: #e3eee7;
+
+  --glass-bg: #ffffff;
+  --glass-border: #0b4a34;
+  --glass-highlight: none;
+  --navbar-bg: #052218;
+
+  --text: #000000;
+  --text-strong: #000000;
+  --muted: #22362d;
+  --border: #2a473a;
+  --border-strong: #073324;
+
+  --danger: #8b0000;
+  --danger-bg: #fff0f0;
+  --danger-text: #6b0000;
+  --danger-border: #8b0000;
+
+  --warning: #693900;
+  --warning-bg: #fff8e6;
+  --warning-text: #4d2900;
+  --warning-border: #693900;
+
+  --info: #0c3d66;
+  --info-bg: #edf6ff;
+  --info-text: #082b4a;
+  --info-border: #0c3d66;
+
+  --success: #0a4d2c;
+  --success-bg: #ebfaf1;
+  --success-text: #06381f;
+  --success-border: #0a4d2c;
+
+  --input-bg: #ffffff;
+  --input-border: #073324;
+  --ring-focus: rgba(7, 51, 36, 0.35);
+
+  --diff-del-bg: #ffe5e5;
+  --diff-del-mark: #ffbdbd;
+  --diff-del-text: #5c0000;
+  --diff-add-bg: #e0f7e9;
+  --diff-add-mark: #a6e3be;
+  --diff-add-text: #04331b;
+}
+
+[data-contrast="high"][data-theme="dark"] {
+  --primary: #6ee7b7;
+  --primary-light: #34d399;
+  --primary-hover: #a7f3d0;
+  --accent: #d9f99d;
+  --accent-soft: rgba(110, 231, 183, 0.22);
+
+  --bg: #020806;
+  --bg-gradient: none;
+  --surface: #071510;
+  --surface-solid: #071510;
+  --surface-subtle: #0c211a;
+  --surface-elevated: #0b1e18;
+  --surface-hover: #14362a;
+
+  --glass-bg: #071510;
+  --glass-border: #6ee7b7;
+  --glass-highlight: none;
+  --navbar-bg: #020d09;
+
+  --text: #ffffff;
+  --text-strong: #ffffff;
+  --muted: #d1fae5;
+  --border: #4aa586;
+  --border-strong: #6ee7b7;
+
+  --danger: #fca5a5;
+  --danger-bg: #2c0909;
+  --danger-text: #fee2e2;
+  --danger-border: #fca5a5;
+
+  --warning: #fcd34d;
+  --warning-bg: #2a1c03;
+  --warning-text: #fef3c7;
+  --warning-border: #fcd34d;
+
+  --info: #7dd3fc;
+  --info-bg: #062133;
+  --info-text: #e0f2fe;
+  --info-border: #7dd3fc;
+
+  --success: #6ee7b7;
+  --success-bg: #05261a;
+  --success-text: #d1fae5;
+  --success-border: #6ee7b7;
+
+  --input-bg: #020806;
+  --input-border: #6ee7b7;
+  --ring-focus: rgba(110, 231, 183, 0.42);
+
+  --diff-del-bg: #2d0a0a;
+  --diff-del-mark: #7f1d1d;
+  --diff-del-text: #ffffff;
+  --diff-add-bg: #062a1d;
+  --diff-add-mark: #065f46;
+  --diff-add-text: #ffffff;
+}
+
+/* Desactivar transparencias de glassmorphism en modo AAA para máxima legibilidad */
+[data-contrast="high"] .card,
+[data-contrast="high"] .kpi-card,
+[data-contrast="high"] .auth-card,
+[data-contrast="high"] .toast,
+[data-contrast="high"] .navbar {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+[data-contrast="high"] .card,
+[data-contrast="high"] .kpi-card,
+[data-contrast="high"] .auth-card,
+[data-contrast="high"] .panel-soft,
+[data-contrast="high"] .checklist-item,
+[data-contrast="high"] .timeline-item,
+[data-contrast="high"] .summary-tile,
+[data-contrast="high"] .form-control {
+  border-width: 1.5px;
+}
+
+[data-contrast="high"] .btn-primary {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+[data-contrast="high"][data-theme="dark"] .btn-primary,
+[data-contrast="high"][data-theme="dark"] .btn-danger,
+[data-contrast="high"][data-theme="dark"] .btn-warning {
+  color: #020806;
+  font-weight: 800;
+}
+
+[data-contrast="high"] .badge,
+[data-contrast="high"] .filter-chip {
+  border-width: 1.5px;
+}
+
+[data-contrast="high"] body::before {
+  display: none;
+}
+
+/* Activación automática cuando el usuario configura "Más contraste" en su SO */
+@media (prefers-contrast: more) {
+  :root:not([data-theme="dark"]):not([data-contrast="normal"]) {
+    --primary: #073324;
+    --primary-light: #0b4a34;
+    --surface: #ffffff;
+    --text: #000000;
+    --text-strong: #000000;
+    --muted: #22362d;
+    --border: #2a473a;
+    --border-strong: #073324;
+    --warning: #693900;
+    --danger: #8b0000;
+  }
+
+  :root[data-theme="dark"]:not([data-contrast="normal"]) {
+    --primary: #6ee7b7;
+    --surface: #071510;
+    --text: #ffffff;
+    --text-strong: #ffffff;
+    --muted: #d1fae5;
+    --border: #4aa586;
+    --border-strong: #6ee7b7;
+  }
+}
+
+/* ============================================================================
+ * 5. SOPORTE PARA WINDOWS HIGH CONTRAST (FORCED COLORS)
+ * ============================================================================ */
+@media (forced-colors: active) {
+  body::before {
+    display: none;
+  }
+
+  .card,
+  .kpi-card,
+  .auth-card,
+  .panel-soft,
+  .checklist-item,
+  .timeline-item,
+  .diff-card,
+  .missing-docs-card,
+  .toast,
+  .badge,
+  .btn,
+  .form-control,
+  .dropzone,
+  .split-modal-shell {
+    border: 1px solid CanvasText !important;
+    box-shadow: none !important;
+    forced-color-adjust: auto;
+  }
+
+  .progress-wrap,
+  .factor-bar-wrap {
+    border: 1px solid CanvasText;
+  }
+
+  .progress-bar,
+  .factor-bar-fill {
+    background: Highlight !important;
+  }
+
+  .kpi-ring-progress,
+  .impact-gauge-arc {
+    stroke: Highlight !important;
+  }
+
+  .kpi-ring-track,
+  .impact-gauge-track {
+    stroke: CanvasText !important;
+  }
+
+  :focus-visible {
+    outline: 3px solid Highlight !important;
+    outline-offset: 2px !important;
+  }
+}
+
+/* ============================================================================
+ * 6. OBJETIVOS TÁCTILES MÍNIMOS 44x44 PX (WCAG 2.5.8 — POINTER COARSE)
+ * ============================================================================ */
+@media (pointer: coarse) {
+  .btn,
+  .btn-sm,
+  .theme-toggle,
+  .contrast-toggle,
+  .filter-chip,
+  .split-tab-btn,
+  .wizard-step-btn,
+  .toast-close {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .form-control,
+  .split-doc-select {
+    min-height: 44px;
+  }
+
+  input[type="checkbox"] {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+/* ============================================================================
+ * 7. OPTIMIZACIÓN DE RENDIMIENTO A 60 FPS (COMPOSICIÓN GPU Y CONTENCIÓN CSS)
+ * ============================================================================ */
+
+/* 7.1 Eliminar repintado por frame de body { background-attachment: fixed; } */
+body {
+  position: relative;
+  background-image: none;
+  background-attachment: scroll;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--bg);
+  background-image: var(--bg-gradient);
+  transform: translateZ(0);
+}
+
+/* 7.2 Shimmer de Skeleton Loaders acelerado por GPU (transform en vez de background-position) */
+.skeleton {
+  background-image: none;
+  animation: none;
+}
+
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--skeleton-highlight) 50%,
+    transparent 100%
+  );
+  transform: translate3d(-100%, 0, 0);
+  animation: miambiente-gpu-shimmer 1.35s infinite linear;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.kpi-card.is-loading {
+  overflow: hidden;
+}
+
+.kpi-card.is-loading::after {
+  background-size: auto;
+  transform: translate3d(-100%, 0, 0);
+  animation: miambiente-gpu-shimmer 1.35s infinite linear;
+  will-change: transform;
+}
+
+/* 7.3 Contención de layout y estilo para aislar reflujos en tarjetas y listas */
+.card,
+.kpi-card,
+.diff-card,
+.missing-docs-card,
+.summary-tile {
+  contain: layout style;
+}
+
+.table-responsive {
+  contain: layout style;
+}
+
+tbody tr {
+  contain: style;
+}
+
+/* 7.4 Renderizado perezoso fuera de pantalla en listas largas y bitácoras */
+.timeline-item {
+  contain: layout style;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 138px;
+}
+
+.checklist-item {
+  contain: layout style;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 76px;
+}
+
+/* 7.5 Gestión limpia de will-change (solo activo durante la animación de entrada) */
+.reveal-item:not(.is-visible) {
+  will-change: transform, opacity;
+}
+
+.reveal-item.is-visible {
+  will-change: auto;
+}
+
+/* 7.6 Evitar animación costosa de box-shadow en cambio de tema global */
+html.theme-transitioning,
+html.theme-transitioning *,
+html.theme-transitioning *::before,
+html.theme-transitioning *::after {
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease,
+    color 180ms ease !important;
+}
+
+/* 7.7 Capas estables para modales y barra sticky */
+.navbar {
+  contain: layout style;
+}
+
+.split-modal-overlay.is-open {
+  contain: layout paint style;
+}
+
+.split-doc-stage {
+  contain: layout style;
+}
+
+.toast-container {
+  contain: layout style;
+}
+
+/* Responsividad de botón flotante en login/registro */
+@media (max-width: 768px) {
+  .contrast-toggle-floating {
+    right: 4.5rem;
+  }
+
+  .contrast-toggle-label {
+    display: none;
+  }
+}
+
+/* ============================================================================
+ * 8. KEYFRAMES GPU Y RESPETO ESTRICTO DE REDUCED MOTION
+ * ============================================================================ */
+@keyframes miambiente-gpu-shimmer {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skip-link {
+    transition: none;
+  }
+
+  .skeleton::after,
+  .kpi-card.is-loading::after {
+    animation: none !important;
+    display: none;
+  }
+
+  .reveal-item:not(.is-visible) {
+    will-change: auto;
+    opacity: 1;
+    transform: none;
+  }
+
+  html.theme-transitioning,
+  html.theme-transitioning *,
+  html.theme-transitioning *::before,
+  html.theme-transitioning *::after {
+    transition: none !important;
+  }
+}
+
+@media print {
+  body::before,
+  .skip-link,
+  .contrast-toggle {
+    display: none !important;
+  }
+}

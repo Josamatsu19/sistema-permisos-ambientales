@@ -84,7 +84,7 @@ app.use(express.json({ limit: "2mb" }));
 app.use(express.urlencoded({ extended: true, limit: "2mb" }));
 
 // 5. Archivos estáticos del Frontend
-// Nota SecOps (Sprint 8/9): Los anexos se sirven exclusivamente mediante GET /api/documentos/:id/descargar con JWT.
+// Nota SecOps (Sprint 8/9/10): Los anexos se sirven exclusivamente mediante GET /api/documentos/:id/descargar con JWT.
 app.use(express.static(path.join(__dirname, "..", "frontend")));
 
 // 6. Endpoint de salud para monitoreo y Pipeline CI/CD (Jenkins HE-07)
@@ -92,7 +92,7 @@ app.get("/api/health", (req, res) => {
   res.status(200).json({
     ok: true,
     servicio: "Sistema de Permisos Ambientales - MiAmbiente",
-    version: "2.2.0-Sprint9",
+    version: "3.0.0-Sprint10",
     timestamp: new Date().toISOString(),
   });
 });

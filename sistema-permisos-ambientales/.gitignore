@@ -12,8 +12,11 @@ backend/uploads/*
 
 # Reportes y evidencias locales de pruebas / escaneos
 backend/newman-report.xml
+backend/newman-secops-report.xml
 seguridad/evidencias/
+dictamen_prueba*.pdf
 repo-completo.txt
+repo-sprint*.txt
 
 # Logs
 *.log

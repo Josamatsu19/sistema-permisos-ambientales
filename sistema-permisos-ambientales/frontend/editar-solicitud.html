@@ -6,6 +6,7 @@
     <title>Expediente Ambiental | Sistema de Permisos Ambientales</title>
     <script src="js/theme-init.js"></script>
     <link rel="stylesheet" href="css/styles.css" />
+    <link rel="stylesheet" href="css/a11y-perf.css" />
   </head>
   <body>
     <nav class="navbar">
@@ -60,7 +61,7 @@
         role="note"
       ></div>
 
-      <!-- Encabezado Resumen del Expediente -->
+      <!-- Encabezado Resumen del Expediente + Acciones de Dictamen PDF / QR (Sprint 10) -->
       <section class="card" data-reveal>
         <div class="card-header card-header-plain">
           <div>
@@ -82,6 +83,29 @@
               Revisión Split-Screen
             </button>
           </div>
+        </div>
+
+        <div
+          id="barraDictamenExpediente"
+          class="toolbar-actions"
+          style="
+            margin-top: 1rem;
+            padding-top: 0.9rem;
+            border-top: 1px solid var(--border);
+            justify-content: space-between;
+          "
+        >
+          <div class="toolbar-actions">
+            <strong style="font-size: 0.86rem; color: var(--primary)">
+              Dictamen Editorial PDF y Verificación QR (HMAC-SHA256)
+            </strong>
+            <span
+              id="badgeUltimoFolio"
+              class="badge estado-Borrador"
+              style="display: none"
+            ></span>
+          </div>
+          <div id="accionesDictamenPdf" class="toolbar-actions"></div>
         </div>
       </section>
 
@@ -584,6 +608,8 @@
     </main>
 
     <script src="js/ui.js"></script>
+    <script src="js/a11y-enhancer.js"></script>
+    <script src="js/dictamen-pdf.js"></script>
     <script src="js/split-viewer.js"></script>
     <script src="js/diff-viewer.js"></script>
     <script src="js/editar-solicitud.js"></script>

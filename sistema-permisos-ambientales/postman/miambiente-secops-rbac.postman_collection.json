@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "s10-track5-miambiente-secops-rbac-2026",
     "name": "MiAmbiente - Suite QA Negativa SecOps, RBAC y Anti-IDOR (Sprint 10)",
-    "description": "Suite automatizada de pruebas negativas de seguridad (OWASP API Top 10: Auth/JWT, RBAC vertical, Checklist Tarea 6.5, Anti-IDOR/BOLA horizontal, cierre de /uploads, validación de entradas e inmutabilidad de estados finales). 100% idempotente para Newman y Jenkins CI/CD.",
+    "description": "Suite automatizada de pruebas negativas de seguridad (OWASP API Top 10: Auth/JWT, RBAC vertical, Checklist Tarea 6.5, Anti-IDOR/BOLA horizontal, cierre de /uploads, validación de entradas, inmutabilidad de estados finales y Dictámenes PDF + Verificación Pública QR). 100% idempotente para Newman y Jenkins CI/CD.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -52,6 +52,10 @@
     },
     {
       "key": "observacionId",
+      "value": ""
+    },
+    {
+      "key": "dictamenFolio",
       "value": ""
     }
   ],
@@ -1153,6 +1157,184 @@
               "raw": "{\n  \"resuelta\": true\n}"
             },
             "url": "{{baseUrl}}/api/solicitudes/{{solicitudId}}/observaciones/{{observacionId}}/resolver"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "G. Dictámenes PDF y Verificación Pública QR (Sprint 10 - Track 3)",
+      "item": [
+        {
+          "name": "G1. Emisión de Dictamen PDF sin Token JWT -> 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Emisión PDF sin JWT bloqueada con HTTP 401', function () {",
+                  "  pm.response.to.have.status(401);",
+                  "  pm.expect(pm.response.json().ok).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/dictamenes/{{solicitudId}}/pdf"
+          },
+          "response": []
+        },
+        {
+          "name": "G2. IDOR - Solicitante B intenta emitir Dictamen PDF de A -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Anti-IDOR Track 3: Solicitante ajeno bloqueado en PDF con HTTP 403', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  pm.expect(pm.response.json().ok).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenSolB}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dictamenes/{{solicitudId}}/pdf"
+          },
+          "response": []
+        },
+        {
+          "name": "G3. Emisión de Dictamen PDF Oficial por Propietario (Aprobada) -> 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Emisión de Dictamen PDF exitosa (200 + application/pdf)', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const ct = pm.response.headers.get('Content-Type') || '';",
+                  "  pm.expect(ct.toLowerCase()).to.include('application/pdf');",
+                  "});",
+                  "pm.test('Cabeceras criptográficas X-Dictamen-Folio y Verify-Path válidas', function () {",
+                  "  const folio = pm.response.headers.get('X-Dictamen-Folio') || '';",
+                  "  const verifyPath = pm.response.headers.get('X-Dictamen-Verify-Path') || '';",
+                  "  pm.expect(folio).to.match(/^MIA-\\d{4}-\\d{5}-[A-F0-9]{8}-[A-F0-9]{8}$/);",
+                  "  pm.expect(verifyPath).to.include('/verificar-dictamen.html?id=');",
+                  "  pm.collectionVariables.set('dictamenFolio', folio);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenSolA}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dictamenes/{{solicitudId}}/pdf"
+          },
+          "response": []
+        },
+        {
+          "name": "G4. Verificación Pública QR sin JWT -> 200 VIGENTE y Cero PII",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Verificación pública retorna HTTP 200 VIGENTE sin requerir JWT', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.ok).to.eql(true);",
+                  "  pm.expect(json.autentico).to.eql(true);",
+                  "  pm.expect(json.vigente).to.eql(true);",
+                  "  pm.expect(json.estado_verificacion).to.eql('VIGENTE');",
+                  "  pm.expect(json.dictamen.es_resolucion_final).to.eql(true);",
+                  "});",
+                  "pm.test('Privacidad estricta: Cero exposición de PII en /verificar', function () {",
+                  "  const raw = pm.response.text();",
+                  "  const prohibidos = ['solicitante_nombre', 'solicitante_email', 'usuario_id', 'evaluador_asignado_id', 'descripcion', 'Promotor SecOps A'];",
+                  "  prohibidos.forEach(function (campo) {",
+                  "    pm.expect(raw).to.not.include(campo);",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/dictamenes/{{solicitudId}}/verificar?folio={{dictamenFolio}}"
+          },
+          "response": []
+        },
+        {
+          "name": "G5. Verificación Pública con Folio Alterado (Anti-Enumeración) -> 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Folio alterado rechazado con HTTP 404 INVALIDO', function () {",
+                  "  pm.response.to.have.status(404);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.ok).to.eql(false);",
+                  "  pm.expect(json.autentico).to.eql(false);",
+                  "  pm.expect(json.estado_verificacion).to.eql('INVALIDO');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/dictamenes/{{solicitudId}}/verificar?folio=MIA-2026-00001-DEADBEEF-00000000"
+          },
+          "response": []
+        },
+        {
+          "name": "G6. Verificación Pública con Formato Inválido -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Formato de folio inválido rechazado con HTTP 400', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.ok).to.eql(false);",
+                  "  pm.expect(json.estado_verificacion).to.eql('FORMATO_INVALIDO');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/dictamenes/{{solicitudId}}/verificar?folio=FOLIO-INVALIDO"
           },
           "response": []
         }

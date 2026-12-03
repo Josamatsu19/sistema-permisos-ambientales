@@ -6,6 +6,7 @@
     <title>Iniciar Sesión | Sistema de Permisos Ambientales - MiAmbiente</title>
     <script src="js/theme-init.js"></script>
     <link rel="stylesheet" href="css/styles.css" />
+    <link rel="stylesheet" href="css/a11y-perf.css" />
   </head>
   <body>
     <button
@@ -73,10 +74,39 @@
           ¿No tiene cuenta registrada?
           <a href="registro.html">Crear cuenta</a>
         </p>
+
+        <hr class="divider-soft" />
+
+        <div data-reveal style="text-align: center">
+          <p class="card-subtitle" style="margin-bottom: 0.6rem">
+            ¿Desea validar un certificado o dictamen emitido por MiAmbiente?
+          </p>
+          <a
+            href="verificar-dictamen.html"
+            class="btn btn-secondary btn-block btn-sm"
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.1"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              <polyline points="9 12 11 14 15 10"></polyline>
+            </svg>
+            <span>Verificar Dictamen Ambiental (QR / Folio)</span>
+          </a>
+        </div>
       </section>
     </main>
 
     <script src="js/ui.js"></script>
+    <script src="js/a11y-enhancer.js"></script>
     <script src="js/login.js"></script>
   </body>
 </html>

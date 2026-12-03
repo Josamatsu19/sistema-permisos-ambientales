@@ -1,13 +1,14 @@
 {
   "name": "sistema-permisos-ambientales-backend",
-  "version": "2.2.0",
+  "version": "3.0.0",
   "description": "Sistema Digital de Gestión y Evaluación de Permisos Ambientales - MiAmbiente (Ley 41 de 1998)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js",
     "lint": "node --check server.js && node --check config/database.js && node --check middleware/authMiddleware.js && node --check middleware/uploadMiddleware.js && node --check routes/authRoutes.js && node --check routes/solicitudRoutes.js && node --check routes/documentoRoutes.js && node --check routes/clasificacionRoutes.js && node --check routes/dictamenRoutes.js && node --check controllers/authController.js && node --check controllers/solicitudController.js && node --check controllers/documentoController.js && node --check controllers/clasificacionController.js && node --check controllers/dictamenController.js",
-    "test:api": "npx newman run ../postman/sistema-permisos-ambientales.postman_collection.json --env-var baseUrl=http://localhost:3000"
+    "test:api": "npx newman run ../postman/sistema-permisos-ambientales.postman_collection.json --env-var baseUrl=http://localhost:3000",
+    "test:secops": "npx newman run ../postman/miambiente-secops-rbac.postman_collection.json --env-var baseUrl=http://localhost:3000"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

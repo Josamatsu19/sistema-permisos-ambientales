@@ -11,7 +11,7 @@ pipeline {
     stages {
         stage('1. Checkout & Preparación') {
             steps {
-                echo 'Iniciando Pipeline CI/CD - Sistema de Permisos Ambientales (v2.2.0 - Sprint 9)...'
+                echo 'Iniciando Pipeline CI/CD - Sistema de Permisos Ambientales (v3.0.0 - Sprint 10)...'
                 bat '''
                     @echo off
                     if not exist "%PROJECT_DIR%\\backend\\package.json" (
@@ -26,7 +26,7 @@ pipeline {
         stage('2. Instalación de Dependencias Backend') {
             steps {
                 dir("${PROJECT_DIR}/backend") {
-                    echo 'Instalando paquetes Node.js (Express, MySQL2, Helmet, Rate-Limit, Newman)...'
+                    echo 'Instalando paquetes Node.js (Express, MySQL2, Helmet, Rate-Limit, PDFKit, QRCode, Newman)...'
                     bat '''
                         @echo off
                         call npm install || exit /b 1
@@ -35,21 +35,24 @@ pipeline {
             }
         }
 
-        stage('3. Linting y Verificación Sintáctica (Backend + Frontend)') {
+        stage('3. Linting y Verificación Sintáctica (14 Backend + 13 Frontend)') {
             steps {
                 dir("${PROJECT_DIR}/backend") {
-                    echo 'Validando sintaxis de los 12 módulos del backend (npm run lint)...'
+                    echo 'Validando sintaxis de los 14 módulos del backend (npm run lint)...'
                     bat '''
                         @echo off
                         call npm run lint || exit /b 1
                     '''
                 }
                 dir("${PROJECT_DIR}/frontend/js") {
-                    echo 'Validando sintaxis de los 10 módulos JavaScript del frontend (Sprints 8 y 9)...'
+                    echo 'Validando sintaxis de los 13 módulos JavaScript del frontend (Sprints 8, 9 y 10)...'
                     bat '''
                         @echo off
                         node --check theme-init.js || exit /b 1
                         node --check ui.js || exit /b 1
+                        node --check a11y-enhancer.js || exit /b 1
+                        node --check dictamen-pdf.js || exit /b 1
+                        node --check verificar-dictamen.js || exit /b 1
                         node --check impact-meter.js || exit /b 1
                         node --check split-viewer.js || exit /b 1
                         node --check diff-viewer.js || exit /b 1
@@ -63,46 +66,61 @@ pipeline {
             }
         }
 
-        stage('4. Verificación de Artefactos SecOps y UI/UX (Sprints 8 y 9)') {
+        stage('4. Verificación de Artefactos SecOps, UI/UX y Sprint 10') {
             steps {
                 dir("${PROJECT_DIR}") {
-                    echo 'Verificando artefactos de seguridad, colección Postman y módulos UI/UX de Sprints 8 y 9...'
+                    echo 'Verificando artefactos de seguridad, colecciones Postman, WCAG/60FPS y Dictámenes PDF/QR...'
                     bat '''
                         @echo off
                         if not exist "seguridad\\run-nmap-inicial.bat" (echo ERROR: Falta seguridad\\run-nmap-inicial.bat & exit /b 1)
                         if not exist "seguridad\\run-nmap-inicial.sh" (echo ERROR: Falta seguridad\\run-nmap-inicial.sh & exit /b 1)
+                        if not exist "seguridad\\run-nmap-sprint10.bat" (echo ERROR: Falta seguridad\\run-nmap-sprint10.bat & exit /b 1)
                         if not exist "seguridad\\REPORTE_SEGURIDAD_SPRINT6.md" (echo ERROR: Falta seguridad\\REPORTE_SEGURIDAD_SPRINT6.md & exit /b 1)
                         if not exist "seguridad\\REPORTE_SEGURIDAD_FINAL_SPRINT7.md" (echo ERROR: Falta seguridad\\REPORTE_SEGURIDAD_FINAL_SPRINT7.md & exit /b 1)
-                        if not exist "postman\\sistema-permisos-ambientales.postman_collection.json" (echo ERROR: Falta coleccion Postman & exit /b 1)
+                        if not exist "seguridad\\REPORTE_SEGURIDAD_FINAL_SPRINT10.md" (echo ERROR: Falta seguridad\\REPORTE_SEGURIDAD_FINAL_SPRINT10.md & exit /b 1)
+                        if not exist "docs\\REPORTE_WCAG_60FPS_SPRINT10.md" (echo ERROR: Falta docs\\REPORTE_WCAG_60FPS_SPRINT10.md & exit /b 1)
+                        if not exist "postman\\sistema-permisos-ambientales.postman_collection.json" (echo ERROR: Falta coleccion Postman funcional & exit /b 1)
+                        if not exist "postman\\miambiente-secops-rbac.postman_collection.json" (echo ERROR: Falta coleccion Postman SecOps & exit /b 1)
+                        if not exist "backend\\controllers\\dictamenController.js" (echo ERROR: Falta backend\\controllers\\dictamenController.js & exit /b 1)
+                        if not exist "backend\\routes\\dictamenRoutes.js" (echo ERROR: Falta backend\\routes\\dictamenRoutes.js & exit /b 1)
                         if not exist "frontend\\css\\styles.css" (echo ERROR: Falta frontend\\css\\styles.css & exit /b 1)
+                        if not exist "frontend\\css\\a11y-perf.css" (echo ERROR: Falta frontend\\css\\a11y-perf.css & exit /b 1)
+                        if not exist "frontend\\verificar-dictamen.html" (echo ERROR: Falta frontend\\verificar-dictamen.html & exit /b 1)
                         if not exist "frontend\\js\\theme-init.js" (echo ERROR: Falta frontend\\js\\theme-init.js & exit /b 1)
                         if not exist "frontend\\js\\ui.js" (echo ERROR: Falta frontend\\js\\ui.js & exit /b 1)
+                        if not exist "frontend\\js\\a11y-enhancer.js" (echo ERROR: Falta frontend\\js\\a11y-enhancer.js & exit /b 1)
+                        if not exist "frontend\\js\\dictamen-pdf.js" (echo ERROR: Falta frontend\\js\\dictamen-pdf.js & exit /b 1)
+                        if not exist "frontend\\js\\verificar-dictamen.js" (echo ERROR: Falta frontend\\js\\verificar-dictamen.js & exit /b 1)
                         if not exist "frontend\\js\\impact-meter.js" (echo ERROR: Falta frontend\\js\\impact-meter.js & exit /b 1)
                         if not exist "frontend\\js\\split-viewer.js" (echo ERROR: Falta frontend\\js\\split-viewer.js & exit /b 1)
                         if not exist "frontend\\js\\diff-viewer.js" (echo ERROR: Falta frontend\\js\\diff-viewer.js & exit /b 1)
                         if exist "backend\\controllers\\requestController.js" (echo ERROR: Archivo obsoleto requestController.js aun existe & exit /b 1)
-                        echo Artefactos SecOps, Sprint 8 y Sprint 9 verificados correctamente.
+                        node -e "const fs=require('fs');const css=fs.readFileSync('frontend/css/a11y-perf.css','utf8');const o=(css.match(/\\{/g)||[]).length;const c=(css.match(/\\}/g)||[]).length;if(o!==c||o===0){console.error('CSS desbalanceado');process.exit(1);}console.log('a11y-perf.css verificado:',o,'bloques.');" || exit /b 1
+                        echo Artefactos SecOps y Sprints 8, 9 y 10 verificados correctamente.
                     '''
                 }
             }
         }
 
-        stage('5. Pruebas Integrales de API con Newman (HT-21)') {
+        stage('5. Pruebas Integrales y SecOps con Newman (12 Funcionales + 38 SecOps)') {
             steps {
                 dir("${PROJECT_DIR}/backend") {
-                    echo 'Ejecutando suite automatizada de Postman con Newman si el servidor/BD está activo...'
+                    echo 'Ejecutando suites automatizadas de Postman con Newman si el servidor/BD está activo...'
                     bat '''
                         @echo off
                         node -e "const http=require('http');const req=http.get('http://127.0.0.1:3000/api/health',function(res){let b='';res.on('data',function(c){b+=c;});res.on('end',function(){try{const j=JSON.parse(b);if(j.ok===true){console.log('Health Check activo: '+(j.version||'ok'));process.exit(0);}process.exit(1);}catch(e){process.exit(1);}});});req.on('error',function(){process.exit(1);});req.setTimeout(2500,function(){req.destroy();process.exit(1);});"
                         if errorlevel 1 goto :isolated_mode
 
-                        echo Servidor local detectado en puerto 3000. Ejecutando suite E2E Newman...
+                        echo Servidor local detectado en puerto 3000. Ejecutando suite funcional E2E Newman (12 casos)...
                         call npx newman run ..\\postman\\sistema-permisos-ambientales.postman_collection.json --env-var baseUrl=http://localhost:3000 --reporters cli,junit --reporter-junit-export newman-report.xml || exit /b 1
+
+                        echo Ejecutando suite QA negativa SecOps, RBAC y Dictamenes PDF/QR (38 casos)...
+                        call npx newman run ..\\postman\\miambiente-secops-rbac.postman_collection.json --env-var baseUrl=http://localhost:3000 --reporters cli,junit --reporter-junit-export newman-secops-report.xml || exit /b 1
                         goto :done
 
                         :isolated_mode
-                        echo Servidor local no detectado en puerto 3000 durante el build aislado; validando estructura JSON de la coleccion Postman...
-                        node -e "const col=require('../postman/sistema-permisos-ambientales.postman_collection.json');if(!col.item||col.item.length<12){process.exit(1);}console.log('Coleccion Postman verificada con '+col.item.length+' casos de prueba.');" || exit /b 1
+                        echo Servidor local no detectado en puerto 3000 durante el build aislado; validando estructura JSON de ambas colecciones Postman...
+                        node -e "const f=require('../postman/sistema-permisos-ambientales.postman_collection.json');if(!f.item||f.item.length<12){process.exit(1);}console.log('Coleccion funcional verificada con '+f.item.length+' casos.');const s=require('../postman/miambiente-secops-rbac.postman_collection.json');const reqs=s.item.reduce(function(a,g){return a+(g.item?g.item.length:1);},0);if(!s.item||s.item.length<7||reqs<38){process.exit(1);}console.log('Coleccion SecOps verificada con '+s.item.length+' bloques y '+reqs+' casos.');" || exit /b 1
 
                         :done
                         exit /b 0
@@ -114,7 +132,7 @@ pipeline {
 
     post {
         success {
-            echo 'Pipeline CI/CD completado exitosamente. Versión v2.2.0 (Sprint 9) validada.'
+            echo 'Pipeline CI/CD completado exitosamente. Versión v3.0.0-Sprint10 validada.'
         }
         failure {
             echo 'Falló alguna etapa del Pipeline CI/CD. Revise los logs de consola.'

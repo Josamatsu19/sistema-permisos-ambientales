@@ -2,6 +2,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const UI = window.MiAmbienteUI;
   const SplitViewer = window.MiAmbienteSplitViewer;
   const DiffViewer = window.MiAmbienteDiffViewer;
+  const DictamenPDF = window.MiAmbienteDictamenPDF || null;
+  const A11y = window.MiAmbienteA11y || null;
 
   const session = UI.requireAuth();
   if (!session) return;
@@ -38,6 +40,7 @@ document.addEventListener("DOMContentLoaded", () => {
     progreso: null,
     observaciones: [],
     soloLectura: false,
+    ultimoFolioEmitido: "",
   };
 
   let archivoSeleccionado = null;
@@ -52,6 +55,11 @@ document.addEventListener("DOMContentLoaded", () => {
   );
   const btnAbrirSplitHeader = document.getElementById("btnAbrirSplitHeader");
   const btnAbrirSplitDocs = document.getElementById("btnAbrirSplitDocs");
+  const barraDictamenExpediente = document.getElementById(
+    "barraDictamenExpediente",
+  );
+  const badgeUltimoFolio = document.getElementById("badgeUltimoFolio");
+  const accionesDictamenPdf = document.getElementById("accionesDictamenPdf");
 
   const formEditarSolicitud = document.getElementById("formEditarSolicitud");
   const btnGuardarCambios = document.getElementById("btnGuardarCambios");
@@ -124,6 +132,70 @@ document.addEventListener("DOMContentLoaded", () => {
   if (esEvaluadorOAdmin) {
     panelEvaluadorRevision.style.display = "block";
   }
+
+  /* =========================================================================
+   * DICTAMEN EDITORIAL PDF + QR VERIFICABLE (SPRINT 10 — TRACK 3)
+   * ========================================================================= */
+  function actualizarBadgeFolio(folio, desactualizado = false) {
+    if (!badgeUltimoFolio) return;
+
+    if (!folio) {
+      badgeUltimoFolio.style.display = "none";
+      badgeUltimoFolio.textContent = "";
+      return;
+    }
+
+    badgeUltimoFolio.style.display = "inline-flex";
+    if (desactualizado) {
+      badgeUltimoFolio.textContent = `Folio previo: ${folio} (re-emitir para versión vigente)`;
+      badgeUltimoFolio.className = "badge estado-Con-Observaciones";
+    } else {
+      badgeUltimoFolio.textContent = `Folio vigente: ${folio}`;
+      badgeUltimoFolio.className = "badge estado-Aprobada";
+    }
+  }
+
+  function marcarFolioDesactualizadoSiAplica() {
+    if (expedienteState.ultimoFolioEmitido) {
+      actualizarBadgeFolio(expedienteState.ultimoFolioEmitido, true);
+    }
+  }
+
+  function inicializarBarraDictamenPdf() {
+    if (!accionesDictamenPdf) return;
+
+    if (!DictamenPDF || typeof DictamenPDF.crearBotonesAccion !== "function") {
+      if (barraDictamenExpediente) {
+        barraDictamenExpediente.style.display = "none";
+      }
+      return;
+    }
+
+    accionesDictamenPdf.innerHTML = "";
+    const botones = DictamenPDF.crearBotonesAccion(solicitudIdActual, {
+      mostrarVistaPrevia: true,
+      mostrarVerificar: true,
+      mostrarCopiar: true,
+      compacto: true,
+      onGenerado: (resultado) => {
+        if (resultado && resultado.folio) {
+          expedienteState.ultimoFolioEmitido = resultado.folio;
+          actualizarBadgeFolio(resultado.folio, false);
+          if (A11y && typeof A11y.announce === "function") {
+            A11y.announce(
+              `Dictamen ambiental PDF emitido con folio ${resultado.folio}.`,
+              "polite",
+            );
+          }
+        }
+        // Refrescar la bitácora para mostrar el evento "Emisión de Dictamen Ambiental PDF"
+        cargarHistorial(false);
+      },
+    });
+    accionesDictamenPdf.appendChild(botones);
+  }
+
+  inicializarBarraDictamenPdf();
 
   // Enlace de formularios y disparadores Split-Screen
   formEditarSolicitud.addEventListener("submit", actualizarDatosProyecto);
@@ -366,7 +438,7 @@ document.addEventListener("DOMContentLoaded", () => {
       ESTADOS_FINALES.includes(solicitud.estado);
 
     if (expedienteState.soloLectura) {
-      bannerEstadoFinal.textContent = `Este expediente se encuentra en estado oficial "${solicitud.estado}". En este estado final, el promotor únicamente puede consultar, revisar en Split-Screen y descargar la información registrada.`;
+      bannerEstadoFinal.textContent = `Este expediente se encuentra en estado oficial "${solicitud.estado}". En este estado final, el promotor únicamente puede consultar, revisar en Split-Screen y descargar su dictamen oficial PDF o anexos registrados.`;
       bannerEstadoFinal.style.display = "flex";
       dropzoneEl.classList.add("is-disabled");
       dropzoneEl.setAttribute("aria-disabled", "true");
@@ -569,6 +641,7 @@ document.addEventListener("DOMContentLoaded", () => {
       );
 
       if (ok && data) {
+        marcarFolioDesactualizadoSiAplica();
         UI.showAlert(
           "alertaDetalle",
           "Datos del proyecto actualizados correctamente.",
@@ -637,6 +710,7 @@ document.addEventListener("DOMContentLoaded", () => {
       );
 
       if (ok && data) {
+        marcarFolioDesactualizadoSiAplica();
         UI.showAlert("alertaDetalle", data.mensaje, "success");
         await Promise.all([
           cargarExpedienteCompleto(false),
@@ -985,6 +1059,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (ok && data) {
         expedienteState.checklist = data.checklist || [];
         expedienteState.progreso = data.progreso || null;
+        marcarFolioDesactualizadoSiAplica();
         renderizarChecklist(
           expedienteState.checklist,
           expedienteState.progreso,
@@ -1112,6 +1187,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (ok && data) {
         inputDictamen.value = "";
+        marcarFolioDesactualizadoSiAplica();
         UI.showAlert("alertaDetalle", data.mensaje, "success");
         await Promise.all([
           cargarExpedienteCompleto(false),

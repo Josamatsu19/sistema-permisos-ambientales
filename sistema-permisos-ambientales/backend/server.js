@@ -9,11 +9,12 @@ const authRoutes = require("./routes/authRoutes");
 const solicitudRoutes = require("./routes/solicitudRoutes");
 const documentoRoutes = require("./routes/documentoRoutes");
 const clasificacionRoutes = require("./routes/clasificacionRoutes");
+const dictamenRoutes = require("./routes/dictamenRoutes");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// 1. Mitigación SecOps (Sprint 6, 7, 8 y 9 - HT-20 / HT-22): Ocultar firma tecnológica y cabeceras HTTP seguras
+// 1. Mitigación SecOps (Sprint 6, 7, 8, 9 y 10 - HT-20 / HT-22): Ocultar firma tecnológica y cabeceras HTTP seguras
 app.disable("x-powered-by");
 app.use(
   helmet({
@@ -42,6 +43,11 @@ app.use(
     },
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
     allowedHeaders: ["Content-Type", "Authorization"],
+    exposedHeaders: [
+      "Content-Disposition",
+      "X-Dictamen-Folio",
+      "X-Dictamen-Verify-Path",
+    ],
   }),
 );
 
@@ -96,6 +102,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/solicitudes", solicitudRoutes);
 app.use("/api/documentos", documentoRoutes);
 app.use("/api/clasificacion", clasificacionRoutes);
+app.use("/api/dictamenes", dictamenRoutes);
 
 // 8. Ruta raíz dirige al login del Frontend
 app.get("/", (req, res) => {

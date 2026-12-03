@@ -1,0 +1,1162 @@
+{
+  "info": {
+    "_postman_id": "s10-track5-miambiente-secops-rbac-2026",
+    "name": "MiAmbiente - Suite QA Negativa SecOps, RBAC y Anti-IDOR (Sprint 10)",
+    "description": "Suite automatizada de pruebas negativas de seguridad (OWASP API Top 10: Auth/JWT, RBAC vertical, Checklist Tarea 6.5, Anti-IDOR/BOLA horizontal, cierre de /uploads, validación de entradas e inmutabilidad de estados finales). 100% idempotente para Newman y Jenkins CI/CD.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "secopsRunId",
+      "value": ""
+    },
+    {
+      "key": "emailSolA",
+      "value": ""
+    },
+    {
+      "key": "emailSolB",
+      "value": ""
+    },
+    {
+      "key": "emailEval",
+      "value": ""
+    },
+    {
+      "key": "tokenSolA",
+      "value": ""
+    },
+    {
+      "key": "solAId",
+      "value": ""
+    },
+    {
+      "key": "tokenSolB",
+      "value": ""
+    },
+    {
+      "key": "tokenEval",
+      "value": ""
+    },
+    {
+      "key": "solicitudId",
+      "value": ""
+    },
+    {
+      "key": "requisitoId",
+      "value": ""
+    },
+    {
+      "key": "observacionId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "A. Cabeceras SecOps y Setup Aislado",
+      "item": [
+        {
+          "name": "A1. Health Check y Validación de Cabeceras Helmet + RateLimit",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const runId = Date.now() + '_' + Math.floor(Math.random() * 10000);",
+                  "pm.collectionVariables.set('secopsRunId', runId);",
+                  "pm.collectionVariables.set('emailSolA', 'secops.sola.' + runId + '@test.pa');",
+                  "pm.collectionVariables.set('emailSolB', 'secops.solb.' + runId + '@test.pa');",
+                  "pm.collectionVariables.set('emailEval', 'secops.eval.' + runId + '@miambiente.gob.pa');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK en /api/health', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.ok).to.eql(true);",
+                  "});",
+                  "pm.test('Firma tecnológica X-Powered-By oculta (SecOps)', function () {",
+                  "  pm.expect(pm.response.headers.has('X-Powered-By')).to.eql(false);",
+                  "});",
+                  "pm.test('Cabeceras defensivas Helmet activas', function () {",
+                  "  pm.expect(pm.response.headers.get('X-Content-Type-Options')).to.eql('nosniff');",
+                  "  pm.expect(pm.response.headers.get('Cross-Origin-Resource-Policy')).to.eql('same-origin');",
+                  "});",
+                  "pm.test('Cabeceras estándar de Rate Limiting presentes', function () {",
+                  "  const hasLimit = pm.response.headers.has('RateLimit-Limit') || pm.response.headers.has('RateLimit-Policy');",
+                  "  pm.expect(hasLimit).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/health"
+          },
+          "response": []
+        },
+        {
+          "name": "A2. Setup - Registrar Solicitante A (Propietario)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Solicitante A registrado (201)', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.ok).to.eql(true);",
+                  "  pm.expect(json.token).to.be.a('string').and.not.empty;",
+                  "  pm.collectionVariables.set('tokenSolA', json.token);",
+                  "  pm.collectionVariables.set('solAId', String(json.usuario.id));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Promotor SecOps A\",\n  \"email\": \"{{emailSolA}}\",\n  \"password\": \"ClaveSegura123\",\n  \"rol\": \"solicitante\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/registro"
+          },
+          "response": []
+        },
+        {
+          "name": "A3. Setup - Registrar Solicitante B (Tercero Anti-IDOR)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Solicitante B registrado (201)', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.ok).to.eql(true);",
+                  "  pm.collectionVariables.set('tokenSolB', json.token);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Promotor SecOps B\",\n  \"email\": \"{{emailSolB}}\",\n  \"password\": \"ClaveSegura123\",\n  \"rol\": \"solicitante\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/registro"
+          },
+          "response": []
+        },
+        {
+          "name": "A4. Setup - Registrar Evaluador Técnico",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Evaluador registrado (201)', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.ok).to.eql(true);",
+                  "  pm.expect(json.usuario.rol).to.eql('evaluador');",
+                  "  pm.collectionVariables.set('tokenEval', json.token);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Evaluador SecOps QA\",\n  \"email\": \"{{emailEval}}\",\n  \"password\": \"ClaveSegura123\",\n  \"rol\": \"evaluador\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/registro"
+          },
+          "response": []
+        },
+        {
+          "name": "A5. Setup - Solicitante A crea Expediente Objetivo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Solicitud base creada por Solicitante A (201)', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.ok).to.eql(true);",
+                  "  pm.expect(json.solicitud.id).to.be.a('number');",
+                  "  pm.collectionVariables.set('solicitudId', String(json.solicitud.id));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenSolA}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre_proyecto\": \"Proyecto SecOps QA {{secopsRunId}}\",\n  \"descripcion\": \"Expediente de prueba para validación negativa RBAC y Anti-IDOR.\",\n  \"ubicacion\": \"Panamá Oeste, La Chorrera\",\n  \"sector\": \"Energía e Hidrocarburos\",\n  \"tipo_permiso\": \"Estudio de Impacto Ambiental (EsIA)\"\n}"
+            },
+            "url": "{{baseUrl}}/api/solicitudes"
+          },
+          "response": []
+        },
+        {
+          "name": "A6. Setup - Obtener ID de Requisito del Checklist (Solicitante A)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Solicitante A consulta su checklist en modo lectura (200)', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.checklist).to.be.an('array').with.lengthOf(7);",
+                  "  pm.collectionVariables.set('requisitoId', String(json.checklist[0].id));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenSolA}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/solicitudes/{{solicitudId}}/checklist"
+          },
+          "response": []
+        },
+        {
+          "name": "A7. Setup - Evaluador registra Observación Base",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Evaluador registra observación base (201)', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.ok).to.eql(true);",
+                  "  pm.collectionVariables.set('observacionId', String(json.observacion.id));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEval}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"Observación Técnica\",\n  \"comentario\": \"Adjuntar plano UTM firmado para prueba de control Anti-IDOR.\"\n}"
+            },
+            "url": "{{baseUrl}}/api/solicitudes/{{solicitudId}}/observaciones"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "B. Autenticación, JWT e Inyección SQL (OWASP API2)",
+      "item": [
+        {
+          "name": "B1. Acceso a /api/auth/perfil sin Token JWT -> 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Acceso sin token bloqueado con HTTP 401', function () {",
+                  "  pm.response.to.have.status(401);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.ok).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/perfil"
+          },
+          "response": []
+        },
+        {
+          "name": "B2. Acceso a /api/auth/perfil con JWT Manipulado -> 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Token JWT manipulado rechazado con HTTP 401', function () {",
+                  "  pm.response.to.have.status(401);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.ok).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwicm9sIjoiYWRtaW4ifQ.firma_invalida_secops"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/perfil"
+          },
+          "response": []
+        },
+        {
+          "name": "B3. Login con Contraseña Incorrecta -> 401 sin fuga de stack",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login inválido rechazado con HTTP 401', function () {",
+                  "  pm.response.to.have.status(401);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.ok).to.eql(false);",
+                  "  pm.expect(json.token).to.be.undefined;",
+                  "  pm.expect(pm.response.text()).to.not.include('node_modules');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{emailSolA}}\",\n  \"password\": \"ClaveIncorrecta999\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          },
+          "response": []
+        },
+        {
+          "name": "B4. Login con Payload SQL Injection -> 401 (Consultas Parametrizadas)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Intento SQLi rechazado de forma segura con HTTP 401 (no 200 ni 500)', function () {",
+                  "  pm.response.to.have.status(401);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.ok).to.eql(false);",
+                  "  pm.expect(json.token).to.be.undefined;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"' OR '1'='1' -- \",\n  \"password\": \"' OR '1'='1\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          },
+          "response": []
+        },
+        {
+          "name": "B5. Registro con Contraseña Débil (< 6 caracteres) -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Contraseña débil rechazada con HTTP 400', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.ok).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Usuario Clave Corta\",\n  \"email\": \"corta.{{secopsRunId}}@test.pa\",\n  \"password\": \"123\",\n  \"rol\": \"solicitante\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/registro"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "C. Escalada Vertical de Privilegios - RBAC (OWASP API5)",
+      "item": [
+        {
+          "name": "C1. Solicitante intenta listar todos los usuarios -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('RBAC: Solicitante bloqueado en GET /api/auth/usuarios (403)', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  pm.expect(pm.response.json().ok).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenSolA}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/usuarios"
+          },
+          "response": []
+        },
+        {
+          "name": "C2. Solicitante intenta auto-promoverse a Admin -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('RBAC: Auto-escalada a admin bloqueada con HTTP 403', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  pm.expect(pm.response.json().ok).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenSolA}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rol\": \"admin\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/usuarios/{{solAId}}/rol"
+          },
+          "response": []
+        },
+        {
+          "name": "C3. Evaluador intenta cambiar rol de usuario (Exclusivo Admin) -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('RBAC: Evaluador no puede asignar roles (403)', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  pm.expect(pm.response.json().ok).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEval}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rol\": \"admin\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/usuarios/{{solAId}}/rol"
+          },
+          "response": []
+        },
+        {
+          "name": "C4. Solicitante intenta acceder a Bandeja Pendientes (HU-13) -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('RBAC: Bandeja pendientes restringida a evaluador/admin (403)', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  pm.expect(pm.response.json().ok).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenSolA}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/solicitudes/pendientes/revision"
+          },
+          "response": []
+        },
+        {
+          "name": "C5. Solicitante intenta auto-aprobar su Expediente -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('RBAC: Solicitante no puede cambiar estado oficial (403)', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  pm.expect(pm.response.json().ok).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenSolA}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"Aprobada\",\n  \"comentario\": \"Intento de auto-aprobación\"\n}"
+            },
+            "url": "{{baseUrl}}/api/solicitudes/{{solicitudId}}/estado"
+          },
+          "response": []
+        },
+        {
+          "name": "C6. Solicitante intenta emitir Observación Técnica -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('RBAC: Emisión de observaciones reservada a evaluador/admin (403)', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  pm.expect(pm.response.json().ok).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenSolA}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"Observación Técnica\",\n  \"comentario\": \"Intento no autorizado de solicitante\"\n}"
+            },
+            "url": "{{baseUrl}}/api/solicitudes/{{solicitudId}}/observaciones"
+          },
+          "response": []
+        },
+        {
+          "name": "C7. Tarea 6.5 RBAC - Solicitante intenta marcar Checklist Legal -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('RBAC Tarea 6.5: Solicitante bloqueado al marcar checklist legal (403)', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  pm.expect(pm.response.json().ok).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenSolA}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cumplido\": true\n}"
+            },
+            "url": "{{baseUrl}}/api/solicitudes/{{solicitudId}}/checklist/{{requisitoId}}"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "D. Acceso Horizontal - Anti-IDOR / BOLA (OWASP API1)",
+      "item": [
+        {
+          "name": "D1. IDOR - Solicitante B intenta leer Expediente de A -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Anti-IDOR: Lectura de expediente ajeno bloqueada con HTTP 403', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  pm.expect(pm.response.json().ok).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenSolB}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/solicitudes/{{solicitudId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "D2. IDOR - Solicitante B intenta editar Expediente de A -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Anti-IDOR: Edición de expediente ajeno bloqueada con HTTP 403', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  pm.expect(pm.response.json().ok).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenSolB}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre_proyecto\": \"Proyecto Alterado por IDOR\"\n}"
+            },
+            "url": "{{baseUrl}}/api/solicitudes/{{solicitudId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "D3. IDOR - Solicitante B intenta consultar Checklist de A -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Anti-IDOR: Consulta de checklist ajeno bloqueada con HTTP 403', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  pm.expect(pm.response.json().ok).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenSolB}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/solicitudes/{{solicitudId}}/checklist"
+          },
+          "response": []
+        },
+        {
+          "name": "D4. IDOR - Solicitante B intenta consultar Historial de A -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Anti-IDOR: Historial de auditoría ajeno bloqueado con HTTP 403', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  pm.expect(pm.response.json().ok).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenSolB}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/solicitudes/{{solicitudId}}/historial"
+          },
+          "response": []
+        },
+        {
+          "name": "D5. IDOR (Sprint 8) - Solicitante B intenta resolver Observación de A -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Anti-IDOR Sprint 8: Resolución de observación ajena bloqueada con HTTP 403', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  pm.expect(pm.response.json().ok).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenSolB}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"resuelta\": true\n}"
+            },
+            "url": "{{baseUrl}}/api/solicitudes/{{solicitudId}}/observaciones/{{observacionId}}/resolver"
+          },
+          "response": []
+        },
+        {
+          "name": "D6. IDOR - Solicitante B intenta recalcular Clasificación de A -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Anti-IDOR: Clasificación de expediente ajeno bloqueada con HTTP 403', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  pm.expect(pm.response.json().ok).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenSolB}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"extension_hectareas\": 1,\n  \"afectacion_hidrica\": \"ninguna\"\n}"
+            },
+            "url": "{{baseUrl}}/api/solicitudes/{{solicitudId}}/clasificacion"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "E. Cierre de /uploads y Protección Documental",
+      "item": [
+        {
+          "name": "E1. Ruta /uploads cerrada al acceso público estático -> 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('SecOps Sprint 8: /uploads no expone archivos públicamente (404)', function () {",
+                  "  pm.response.to.have.status(404);",
+                  "  const ct = pm.response.headers.get('Content-Type') || '';",
+                  "  pm.expect(ct.toLowerCase()).to.not.include('application/pdf');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/uploads/prueba-privada.pdf"
+          },
+          "response": []
+        },
+        {
+          "name": "E2. Descarga documental sin JWT -> 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Descarga de anexos exige JWT (401)', function () {",
+                  "  pm.response.to.have.status(401);",
+                  "  pm.expect(pm.response.json().ok).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/documentos/999999/descargar"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "F. Validación de Entrada e Inmutabilidad de Estados Finales",
+      "item": [
+        {
+          "name": "F1. Evaluador envía Estado Inválido -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado fuera del catálogo oficial rechazado con HTTP 400', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.json().ok).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEval}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"EstadoInvalidoQA\"\n}"
+            },
+            "url": "{{baseUrl}}/api/solicitudes/{{solicitudId}}/estado"
+          },
+          "response": []
+        },
+        {
+          "name": "F2. Setup Estado Final - Evaluador aprueba Expediente (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Evaluador actualiza estado a Aprobada (200)', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.ok).to.eql(true);",
+                  "  pm.expect(json.solicitud.estado).to.eql('Aprobada');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEval}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"Aprobada\",\n  \"comentario\": \"Aprobación QA SecOps para probar inmutabilidad de estado final.\"\n}"
+            },
+            "url": "{{baseUrl}}/api/solicitudes/{{solicitudId}}/estado"
+          },
+          "response": []
+        },
+        {
+          "name": "F3. Inmutabilidad - Solicitante A intenta editar Expediente Aprobado -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Edición en estado final Aprobada bloqueada con HTTP 400', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.json().ok).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenSolA}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre_proyecto\": \"Intento de modificación post-aprobación\"\n}"
+            },
+            "url": "{{baseUrl}}/api/solicitudes/{{solicitudId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "F4. Inmutabilidad - Solicitante A intenta reclasificar Expediente Aprobado -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Reclasificación en estado final Aprobada bloqueada con HTTP 400', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.json().ok).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenSolA}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"extension_hectareas\": 1,\n  \"afectacion_hidrica\": \"ninguna\"\n}"
+            },
+            "url": "{{baseUrl}}/api/solicitudes/{{solicitudId}}/clasificacion"
+          },
+          "response": []
+        },
+        {
+          "name": "F5. Inmutabilidad - Solicitante A intenta modificar Observación en Expediente Aprobado -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Modificación de observación en estado final bloqueada con HTTP 400', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.json().ok).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenSolA}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"resuelta\": true\n}"
+            },
+            "url": "{{baseUrl}}/api/solicitudes/{{solicitudId}}/observaciones/{{observacionId}}/resolver"
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

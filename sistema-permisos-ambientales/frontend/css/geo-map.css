@@ -1,0 +1,385 @@
+.miambiente-geo-map {
+  --geo-sinap: #c1493e;
+  --geo-basin: #237bba;
+  --geo-marker: #147d63;
+  display: grid;
+  gap: 1rem;
+  color: var(--text, #20332d);
+}
+
+.miambiente-geo-map *,
+.miambiente-geo-map-overlay * {
+  box-sizing: border-box;
+}
+
+.miambiente-geo-map__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem);
+  gap: 1rem;
+  align-items: start;
+}
+
+.miambiente-geo-map__canvas-wrap,
+.miambiente-geo-map__panel {
+  overflow: hidden;
+  border: 1px solid var(--border, #d6e0db);
+  border-radius: var(--radius, 1rem);
+  background: var(--surface-solid, #fff);
+  box-shadow: var(--shadow, 0 8px 24px rgb(22 53 42 / 8%));
+}
+
+.miambiente-geo-map__canvas-wrap {
+  position: relative;
+  min-width: 0;
+}
+
+.miambiente-geo-map__canvas {
+  width: 100%;
+  min-height: 25rem;
+  background:
+    radial-gradient(ellipse at 45% 45%, rgb(91 157 125 / 14%), transparent 58%),
+    var(--surface-subtle, #edf3ef);
+}
+
+.miambiente-geo-map__map-notice {
+  display: none;
+  margin: 0;
+  padding: 0.65rem 0.9rem;
+  border-bottom: 1px solid var(--border, #d6e0db);
+  color: var(--muted, #52665e);
+  background: var(--surface-subtle, #edf3ef);
+  font-size: 0.875rem;
+}
+
+.miambiente-geo-map__map-notice.is-visible {
+  display: block;
+}
+
+.miambiente-geo-map__map-notice[data-kind="error"] {
+  color: var(--danger, #a92c36);
+}
+
+.miambiente-geo-map__panel {
+  padding: 1rem;
+}
+
+.miambiente-geo-map__heading {
+  margin: 0 0 0.75rem;
+  color: var(--text-strong, var(--text, #20332d));
+  font-size: 1rem;
+  font-weight: 750;
+}
+
+.miambiente-geo-map__field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.miambiente-geo-map__field {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.miambiente-geo-map__field label,
+.miambiente-geo-map__field-label {
+  color: var(--text, #20332d);
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.miambiente-geo-map__field input {
+  width: 100%;
+  min-height: 2.65rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--border-strong, #b9c9c1);
+  border-radius: calc(var(--radius, 1rem) * 0.55);
+  color: var(--text, #20332d);
+  background: var(--surface, #fff);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.miambiente-geo-map__field input:focus-visible,
+.miambiente-geo-map button:focus-visible {
+  outline: 3px solid var(--ring-focus, #188b6c);
+  outline-offset: 2px;
+}
+
+.miambiente-geo-map__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-top: 0.75rem;
+}
+
+.miambiente-geo-map__button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.55rem;
+  padding: 0.5rem 0.72rem;
+  border: 1px solid var(--border-strong, #b9c9c1);
+  border-radius: calc(var(--radius, 1rem) * 0.55);
+  color: var(--text, #20332d);
+  background: var(--surface, #fff);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    transform 140ms ease;
+}
+
+.miambiente-geo-map__button:hover:not(:disabled) {
+  border-color: var(--primary, #147d63);
+  background: var(--surface-hover, var(--surface-subtle, #edf3ef));
+}
+
+.miambiente-geo-map__button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.miambiente-geo-map__button:disabled,
+.miambiente-geo-map__field input:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.miambiente-geo-map__button--primary {
+  border-color: var(--primary, #147d63);
+  color: #fff;
+  background: var(--primary, #147d63);
+}
+
+.miambiente-geo-map__button--primary:hover:not(:disabled) {
+  color: #fff;
+  background: var(--primary-light, #1a9677);
+}
+
+.miambiente-geo-map__layers {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.miambiente-geo-map__layers legend {
+  margin-bottom: 0.45rem;
+  color: var(--text-strong, var(--text, #20332d));
+  font-size: 0.9rem;
+  font-weight: 750;
+}
+
+.miambiente-geo-map__layer-option {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2rem;
+  color: var(--text, #20332d);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.miambiente-geo-map__swatch {
+  width: 0.9rem;
+  height: 0.9rem;
+  flex: 0 0 auto;
+  border: 2px solid currentColor;
+  border-radius: 0.2rem;
+}
+
+.miambiente-geo-map__swatch--sinap {
+  color: var(--geo-sinap);
+  background: color-mix(in srgb, var(--geo-sinap) 26%, transparent);
+}
+
+.miambiente-geo-map__swatch--basin {
+  color: var(--geo-basin);
+  background: color-mix(in srgb, var(--geo-basin) 24%, transparent);
+}
+
+.miambiente-geo-map__telemetry {
+  display: grid;
+  gap: 0.55rem;
+  margin: 1rem 0 0;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border, #d6e0db);
+}
+
+.miambiente-geo-map__metric {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.miambiente-geo-map__metric dt {
+  color: var(--muted, #52665e);
+  font-size: 0.76rem;
+  font-weight: 650;
+}
+
+.miambiente-geo-map__metric dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-strong, var(--text, #20332d));
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.miambiente-geo-map__status {
+  min-height: 1.4em;
+  margin: 0.8rem 0 0;
+  color: var(--muted, #52665e);
+  font-size: 0.83rem;
+}
+
+.miambiente-geo-map__status[data-kind="error"] {
+  color: var(--danger, #a92c36);
+}
+
+.miambiente-geo-map__fine-print {
+  margin: 0.8rem 0 0;
+  color: var(--muted, #52665e);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.miambiente-geo-map__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--border, #d6e0db);
+  color: var(--text, #20332d);
+  font-size: 0.8rem;
+}
+
+.miambiente-geo-map__legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.miambiente-geo-map__legend-shape {
+  width: 0.85rem;
+  height: 0.65rem;
+  border: 2px solid var(--geo-sinap);
+  border-radius: 0.15rem;
+  background: color-mix(in srgb, var(--geo-sinap) 22%, transparent);
+}
+
+.miambiente-geo-map__legend-shape--basin {
+  border-color: var(--geo-basin);
+  background: color-mix(in srgb, var(--geo-basin) 20%, transparent);
+}
+
+.miambiente-geo-map__leaflet-marker {
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 3px solid #fff;
+  border-radius: 50% 50% 50% 0;
+  background: var(--geo-marker);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 35%);
+  transform: rotate(-45deg);
+}
+
+.miambiente-geo-map .leaflet-container {
+  color: #20332d;
+  font-family: inherit;
+}
+
+.miambiente-geo-map .leaflet-control-attribution,
+.miambiente-geo-map .leaflet-control-zoom a {
+  color: #20332d;
+}
+
+.miambiente-geo-map .leaflet-popup-content-wrapper,
+.miambiente-geo-map .leaflet-popup-tip {
+  color: var(--text, #20332d);
+  background: var(--surface-solid, #fff);
+}
+
+.miambiente-geo-map .leaflet-popup-content {
+  margin: 0.75rem 0.9rem;
+  line-height: 1.45;
+}
+
+.miambiente-geo-map .leaflet-popup-content strong {
+  color: var(--text-strong, #20332d);
+}
+
+[data-theme="dark"] .miambiente-geo-map {
+  --geo-sinap: #ff887d;
+  --geo-basin: #70c4ff;
+  --geo-marker: #55dbb1;
+}
+
+[data-theme="dark"] .miambiente-geo-map .leaflet-container {
+  background: #18251f;
+}
+
+[data-theme="dark"] .miambiente-geo-map .leaflet-control-attribution,
+[data-theme="dark"] .miambiente-geo-map .leaflet-control-zoom a {
+  color: #e5eee9;
+  border-color: #44554d;
+  background: #22312a;
+}
+
+[data-theme="dark"] .miambiente-geo-map .leaflet-control-attribution a {
+  color: #a4d8c6;
+}
+
+[data-theme="dark"] .miambiente-geo-map .leaflet-bar {
+  border-color: #44554d;
+}
+
+[data-theme="dark"] .miambiente-geo-map .leaflet-popup-content-wrapper,
+[data-theme="dark"] .miambiente-geo-map .leaflet-popup-tip {
+  color: #edf4f0;
+  background: #22312a;
+}
+
+[data-theme="dark"] .miambiente-geo-map .leaflet-popup-content strong {
+  color: #fff;
+}
+
+@media (max-width: 850px) {
+  .miambiente-geo-map__layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .miambiente-geo-map__canvas {
+    min-height: 22rem;
+  }
+}
+
+@media (max-width: 520px) {
+  .miambiente-geo-map__canvas {
+    min-height: 18rem;
+  }
+
+  .miambiente-geo-map__panel {
+    padding: 0.8rem;
+  }
+
+  .miambiente-geo-map__actions > .miambiente-geo-map__button {
+    flex: 1 1 9rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .miambiente-geo-map *,
+  .miambiente-geo-map *::before,
+  .miambiente-geo-map *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

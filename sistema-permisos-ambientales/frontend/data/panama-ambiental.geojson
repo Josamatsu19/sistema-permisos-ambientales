@@ -1,0 +1,246 @@
+{
+  "type": "FeatureCollection",
+  "name": "referencias_ambientales_panama",
+  "metadata": {
+    "pais": "Panama",
+    "sistema_coordenadas": "WGS 84 (EPSG:4326)",
+    "precision": "Geometrias generalizadas y aproximadas para demostracion; no representan limites oficiales ni sustituyen cartografia legal.",
+    "fuente": "Trazos esquematicos de referencia elaborados para el sandbox del Track 1. Verificar y reemplazar con cartografia oficial del MiAmbiente antes de uso en tramites reales."
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "id": "sinap-darien",
+      "properties": {
+        "id": "sinap-darien",
+        "nombre": "Parque Nacional Darien",
+        "tipo": "area_protegida",
+        "provincia": "Darien",
+        "categoria_sensibilidad": "Muy alta",
+        "descripcion": "Referencia esquematica del parque y su entorno en la provincia de Darien.",
+        "fuente": "Geometria aproximada de demostracion; requiere cartografia oficial.",
+        "precision_km": 25
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-78.65, 7.30], [-78.25, 7.15], [-77.62, 7.36], [-77.35, 7.82], [-77.52, 8.32], [-78.08, 8.55], [-78.57, 8.28], [-78.82, 7.78], [-78.65, 7.30]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "sinap-coiba",
+      "properties": {
+        "id": "sinap-coiba",
+        "nombre": "Parque Nacional Coiba",
+        "tipo": "area_protegida",
+        "provincia": "Veraguas",
+        "categoria_sensibilidad": "Muy alta",
+        "descripcion": "Referencia esquematica del area insular protegida de Coiba.",
+        "fuente": "Geometria aproximada de demostracion; requiere cartografia oficial.",
+        "precision_km": 12
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-81.88, 7.12], [-81.57, 7.10], [-81.39, 7.35], [-81.49, 7.68], [-81.77, 7.77], [-81.96, 7.52], [-81.88, 7.12]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "sinap-amistad",
+      "properties": {
+        "id": "sinap-amistad",
+        "nombre": "Parque Internacional La Amistad",
+        "tipo": "area_protegida",
+        "provincia": "Bocas del Toro y Chiriqui",
+        "categoria_sensibilidad": "Muy alta",
+        "descripcion": "Referencia esquematica del sector panameno del parque fronterizo.",
+        "fuente": "Geometria aproximada de demostracion; requiere cartografia oficial.",
+        "precision_km": 20
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-82.89, 8.73], [-82.67, 8.41], [-82.39, 8.48], [-82.19, 8.74], [-82.25, 9.02], [-82.57, 9.15], [-82.83, 9.03], [-82.89, 8.73]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "sinap-soberania",
+      "properties": {
+        "id": "sinap-soberania",
+        "nombre": "Parque Nacional Soberania",
+        "tipo": "area_protegida",
+        "provincia": "Panama",
+        "categoria_sensibilidad": "Alta",
+        "descripcion": "Referencia esquematica del corredor boscoso al noroeste de la ciudad de Panama.",
+        "fuente": "Geometria aproximada de demostracion; requiere cartografia oficial.",
+        "precision_km": 8
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-79.82, 9.04], [-79.77, 9.03], [-79.70, 9.13], [-79.61, 9.20], [-79.55, 9.25], [-79.57, 9.30], [-79.68, 9.24], [-79.77, 9.16], [-79.82, 9.04]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "sinap-chagres",
+      "properties": {
+        "id": "sinap-chagres",
+        "nombre": "Parque Nacional Chagres",
+        "tipo": "area_protegida",
+        "provincia": "Panama y Colon",
+        "categoria_sensibilidad": "Muy alta",
+        "descripcion": "Referencia esquematica de las cabeceras y bosque protector de la cuenca del Canal.",
+        "fuente": "Geometria aproximada de demostracion; requiere cartografia oficial.",
+        "precision_km": 15
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-79.55, 9.14], [-79.40, 9.17], [-79.19, 9.25], [-79.12, 9.43], [-79.25, 9.48], [-79.43, 9.38], [-79.57, 9.30], [-79.55, 9.14]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "sinap-baru",
+      "properties": {
+        "id": "sinap-baru",
+        "nombre": "Parque Nacional Volcan Baru",
+        "tipo": "area_protegida",
+        "provincia": "Chiriqui",
+        "categoria_sensibilidad": "Muy alta",
+        "descripcion": "Referencia esquematica del macizo del volcan Baru.",
+        "fuente": "Geometria aproximada de demostracion; requiere cartografia oficial.",
+        "precision_km": 10
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-82.62, 8.77], [-82.52, 8.72], [-82.43, 8.78], [-82.41, 8.89], [-82.49, 8.96], [-82.60, 8.92], [-82.66, 8.83], [-82.62, 8.77]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "sinap-metropolitano",
+      "properties": {
+        "id": "sinap-metropolitano",
+        "nombre": "Parque Natural Metropolitano",
+        "tipo": "area_protegida",
+        "provincia": "Panama",
+        "categoria_sensibilidad": "Alta",
+        "descripcion": "Referencia esquematica del area protegida urbana de la ciudad de Panama.",
+        "fuente": "Geometria aproximada de demostracion; requiere cartografia oficial.",
+        "precision_km": 2
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-79.57, 8.99], [-79.54, 8.98], [-79.52, 9.00], [-79.53, 9.03], [-79.56, 9.04], [-79.58, 9.02], [-79.57, 8.99]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "sinap-san-san",
+      "properties": {
+        "id": "sinap-san-san",
+        "nombre": "Humedal San San Pond Sak",
+        "tipo": "area_protegida",
+        "provincia": "Bocas del Toro",
+        "categoria_sensibilidad": "Muy alta",
+        "descripcion": "Referencia esquematica del humedal en el Caribe occidental panameno.",
+        "fuente": "Geometria aproximada de demostracion; requiere cartografia oficial.",
+        "precision_km": 10
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-82.64, 9.39], [-82.42, 9.36], [-82.26, 9.43], [-82.29, 9.55], [-82.49, 9.59], [-82.64, 9.52], [-82.64, 9.39]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "cuenca-canal",
+      "properties": {
+        "id": "cuenca-canal",
+        "nombre": "Cuenca del Canal de Panama",
+        "tipo": "cuenca_hidrografica",
+        "provincia": "Panama y Colon",
+        "categoria_sensibilidad": "Alta",
+        "descripcion": "Delimitacion esquematica de referencia de la cuenca hidrografica del Canal.",
+        "fuente": "Geometria aproximada de demostracion; requiere cartografia oficial.",
+        "precision_km": 20
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-80.12, 8.85], [-79.98, 8.72], [-79.78, 8.75], [-79.54, 8.86], [-79.30, 8.98], [-79.17, 9.17], [-79.30, 9.39], [-79.55, 9.48], [-79.84, 9.44], [-80.05, 9.22], [-80.12, 8.85]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "cuenca-chiriqui-viejo",
+      "properties": {
+        "id": "cuenca-chiriqui-viejo",
+        "nombre": "Cuenca del Rio Chiriqui Viejo",
+        "tipo": "cuenca_hidrografica",
+        "provincia": "Chiriqui",
+        "categoria_sensibilidad": "Alta",
+        "descripcion": "Delimitacion esquematica de referencia en el occidente de Chiriqui.",
+        "fuente": "Geometria aproximada de demostracion; requiere cartografia oficial.",
+        "precision_km": 18
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-82.91, 8.35], [-82.73, 8.28], [-82.48, 8.34], [-82.30, 8.50], [-82.33, 8.70], [-82.53, 8.83], [-82.78, 8.77], [-82.94, 8.60], [-82.91, 8.35]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "cuenca-santa-maria",
+      "properties": {
+        "id": "cuenca-santa-maria",
+        "nombre": "Cuenca del Rio Santa Maria",
+        "tipo": "cuenca_hidrografica",
+        "provincia": "Veraguas, Herrera y Cocle",
+        "categoria_sensibilidad": "Alta",
+        "descripcion": "Delimitacion esquematica de referencia de la cuenca del rio Santa Maria.",
+        "fuente": "Geometria aproximada de demostracion; requiere cartografia oficial.",
+        "precision_km": 25
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-81.27, 7.95], [-81.05, 7.91], [-80.80, 8.00], [-80.64, 8.19], [-80.67, 8.45], [-80.88, 8.66], [-81.12, 8.59], [-81.30, 8.39], [-81.27, 7.95]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "cuenca-bayano",
+      "properties": {
+        "id": "cuenca-bayano",
+        "nombre": "Cuenca del Rio Bayano",
+        "tipo": "cuenca_hidrografica",
+        "provincia": "Panama y Darien",
+        "categoria_sensibilidad": "Alta",
+        "descripcion": "Delimitacion esquematica de referencia al este de la provincia de Panama.",
+        "fuente": "Geometria aproximada de demostracion; requiere cartografia oficial.",
+        "precision_km": 22
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-78.95, 8.45], [-78.72, 8.40], [-78.40, 8.52], [-78.22, 8.76], [-78.29, 9.02], [-78.54, 9.17], [-78.82, 9.05], [-79.00, 8.81], [-78.95, 8.45]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "cuenca-changuinola",
+      "properties": {
+        "id": "cuenca-changuinola",
+        "nombre": "Cuenca del Rio Changuinola",
+        "tipo": "cuenca_hidrografica",
+        "provincia": "Bocas del Toro",
+        "categoria_sensibilidad": "Muy alta",
+        "descripcion": "Delimitacion esquematica de referencia de la cuenca del rio Changuinola.",
+        "fuente": "Geometria aproximada de demostracion; requiere cartografia oficial.",
+        "precision_km": 20
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-82.83, 9.10], [-82.61, 9.06], [-82.38, 9.15], [-82.26, 9.33], [-82.35, 9.53], [-82.57, 9.59], [-82.79, 9.45], [-82.83, 9.10]]]
+      }
+    }
+  ]
+}

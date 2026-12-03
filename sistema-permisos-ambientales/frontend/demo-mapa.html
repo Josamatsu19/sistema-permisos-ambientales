@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Sandbox — Mapa Ambiental MiAmbiente</title>
+    <script src="js/theme-init.js"></script>
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="css/geo-map.css">
+    <style>
+      .geo-demo-main { width: min(100% - 2rem, 78rem); margin: 2rem auto; }
+      .geo-demo-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 1rem; margin-bottom: 1.25rem; }
+      .geo-demo-header h1 { margin: 0 0 0.4rem; }
+      .geo-demo-header p { max-width: 58rem; margin: 0; }
+      .geo-demo-sync { margin-top: 1rem; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-solid); }
+      .geo-demo-sync h2 { margin: 0 0 0.5rem; font-size: 1rem; }
+      .geo-demo-sync output { display: block; overflow-wrap: anywhere; color: var(--text); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.85rem; }
+      .geo-demo-note { margin: 0.75rem 0 0; color: var(--muted); font-size: 0.82rem; }
+    </style>
+  </head>
+  <body>
+    <main class="geo-demo-main">
+      <header class="geo-demo-header">
+        <div>
+          <h1>Georreferenciación ambiental</h1>
+          <p>Sandbox del Track 1: selección de coordenadas, capas SINAP y cuencas, proximidad local y cambio de tema. Las geometrías son aproximadas y solo sirven como demostración.</p>
+        </div>
+        <button class="btn btn-secondary" type="button" data-theme-toggle aria-label="Cambiar tema claro u oscuro">Cambiar tema</button>
+      </header>
+
+      <div id="geoMapDemo"></div>
+
+      <section class="geo-demo-sync" aria-labelledby="geoDemoSyncTitle">
+        <h2 id="geoDemoSyncTitle">Sincronización simulada con el formulario</h2>
+        <output id="geoDemoSync" aria-live="polite">Selecciona una ubicación para ver los valores compatibles con el formulario.</output>
+        <p class="geo-demo-note">El campo <code>cercania_areas_protegidas</code> usa las opciones existentes del motor ambiental. La provincia indicada es una referencia aproximada, no una geocodificación oficial.</p>
+      </section>
+    </main>
+
+    <script src="js/ui.js"></script>
+    <script src="js/impact-meter.js"></script>
+    <script src="js/geo-map.js"></script>
+    <script>
+      document.addEventListener("DOMContentLoaded", function () {
+        var output = document.getElementById("geoDemoSync");
+        window.MiAmbienteGeoMap.mount("geoMapDemo", {
+          geojsonUrl: "data/panama-ambiental.geojson",
+          onLocationChange: function (result) {
+            var value = {
+              ubicacion: result.ubicacionSugerida,
+              lat: result.lat,
+              lng: result.lng,
+              cercania_areas_protegidas:
+                result.cercania_areas_protegidas || "calculo_no_disponible",
+              distanciaSinapKm: result.distanciaSinapKm,
+              dentroSinap: result.dentroSinap,
+              cuencaDetectada: result.cuencaDetectada,
+            };
+            output.textContent = JSON.stringify(value, null, 2);
+          },
+        });
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Verificación de Dictamen Ambiental | MiAmbiente Panamá</title>
+    <script src="js/theme-init.js"></script>
+    <link rel="stylesheet" href="css/styles.css" />
+    <style>
+      .verify-container {
+        max-width: 980px;
+      }
+
+      .verify-hero {
+        position: relative;
+        overflow: hidden;
+        border-top: 4px solid var(--primary-light);
+      }
+
+      .verify-hero-badges {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+        margin-bottom: 0.7rem;
+      }
+
+      .verify-hero h1 {
+        color: var(--primary);
+        font-size: clamp(1.38rem, 2.4vw, 1.85rem);
+        letter-spacing: -0.02em;
+        line-height: 1.25;
+        margin-bottom: 0.45rem;
+      }
+
+      .verify-hero p {
+        color: var(--muted);
+        font-size: 0.94rem;
+        max-width: 74ch;
+      }
+
+      .verify-form-grid {
+        display: grid;
+        grid-template-columns: minmax(170px, 0.42fr) minmax(260px, 1fr);
+        gap: 1rem;
+        align-items: start;
+      }
+
+      .verify-folio-input {
+        font-family:
+          "Cascadia Code", "Consolas", "SFMono-Regular", ui-monospace, monospace;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      .verify-field-hint {
+        display: block;
+        margin-top: 0.32rem;
+        font-size: 0.78rem;
+        color: var(--muted);
+      }
+
+      .verify-result-card {
+        display: none;
+        padding: 0;
+        overflow: hidden;
+      }
+
+      .verify-result-card.is-visible {
+        display: block;
+        animation: miambiente-pane-in 300ms var(--ease-out-expo);
+      }
+
+      .verify-status-banner {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 1rem;
+        flex-wrap: wrap;
+        padding: 1.25rem 1.5rem;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .verify-status-banner--vigente {
+        background: var(--success-bg);
+        color: var(--success-text);
+        border-bottom-color: var(--success-border);
+      }
+
+      .verify-status-banner--desactualizado {
+        background: var(--warning-bg);
+        color: var(--warning-text);
+        border-bottom-color: var(--warning-border);
+      }
+
+      .verify-status-banner--invalido {
+        background: var(--danger-bg);
+        color: var(--danger-text);
+        border-bottom-color: var(--danger-border);
+      }
+
+      .verify-status-main {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.9rem;
+        flex: 1 1 320px;
+        min-width: 0;
+      }
+
+      .verify-status-icon {
+        width: 46px;
+        height: 46px;
+        border-radius: 14px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        background: var(--surface-solid);
+        border: 1px solid currentColor;
+        box-shadow: var(--shadow-sm);
+      }
+
+      .verify-status-title {
+        font-size: 1.18rem;
+        font-weight: 800;
+        line-height: 1.25;
+        margin-bottom: 0.25rem;
+      }
+
+      .verify-status-desc {
+        font-size: 0.9rem;
+        line-height: 1.45;
+        opacity: 0.95;
+      }
+
+      .verify-folio-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.35rem 0.72rem;
+        border-radius: var(--radius-sm);
+        background: var(--surface-solid);
+        color: var(--text-strong);
+        border: 1px solid var(--border-strong);
+        font-family:
+          "Cascadia Code", "Consolas", "SFMono-Regular", ui-monospace, monospace;
+        font-size: 0.8rem;
+        font-weight: 700;
+        word-break: break-all;
+      }
+
+      .verify-result-body {
+        padding: 1.45rem 1.5rem 1.55rem;
+      }
+
+      .verify-section-title {
+        font-size: 0.82rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--primary);
+        margin-bottom: 0.75rem;
+      }
+
+      .verify-checklist-box {
+        padding: 1rem 1.15rem;
+        border-radius: var(--radius-sm);
+        background: var(--surface-subtle);
+        border: 1px solid var(--border);
+        margin-top: 1.1rem;
+      }
+
+      .verify-checklist-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.65rem;
+        flex-wrap: wrap;
+        margin-bottom: 0.45rem;
+      }
+
+      .verify-privacy-note {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.6rem;
+        margin-top: 1.15rem;
+        padding: 0.85rem 1rem;
+        border-radius: var(--radius-sm);
+        background: var(--info-bg);
+        color: var(--info-text);
+        border: 1px solid var(--info-border);
+        font-size: 0.84rem;
+        line-height: 1.48;
+      }
+
+      .verify-tips-list {
+        margin-top: 0.75rem;
+        padding-left: 1.2rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+        font-size: 0.88rem;
+        color: var(--text);
+      }
+
+      .verify-result-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+        margin-top: 1.25rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--border);
+      }
+
+      .verify-timestamp {
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+
+      .verify-skeleton-wrap {
+        padding: 1.5rem;
+      }
+
+      @media (max-width: 720px) {
+        .verify-form-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .verify-status-banner,
+        .verify-result-body {
+          padding: 1.1rem;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .verify-result-card.is-visible {
+          animation: none;
+        }
+      }
+
+      @media print {
+        .navbar,
+        #cardConsultaManual,
+        .verify-no-print {
+          display: none !important;
+        }
+
+        body {
+          background: #ffffff !important;
+          color: #000000 !important;
+        }
+
+        .container {
+          max-width: 100%;
+          margin: 0;
+          padding: 0;
+        }
+
+        .card {
+          box-shadow: none !important;
+          border: 1px solid #b4cdbd !important;
+          background: #ffffff !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <nav class="navbar">
+      <a href="verificar-dictamen.html" class="navbar-brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.1"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"
+            ></path>
+            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"></path>
+          </svg>
+        </span>
+        <span>MiAmbiente | Verificación Pública de Dictámenes</span>
+      </a>
+
+      <div class="navbar-user">
+        <span class="badge badge-rol">Consulta Pública</span>
+        <button
+          type="button"
+          class="theme-toggle"
+          data-theme-toggle
+          aria-label="Cambiar tema"
+        ></button>
+        <a
+          id="navEnlacePortal"
+          href="login.html"
+          class="btn btn-secondary btn-sm"
+        >
+          Acceso al Sistema
+        </a>
+      </div>
+    </nav>
+
+    <main class="container verify-container">
+      <!-- Encabezado Informativo -->
+      <section
+        class="card verify-hero"
+        data-reveal
+        aria-labelledby="tituloVerificacion"
+      >
+        <div class="verify-hero-badges">
+          <span class="badge cat-I">MiAmbiente Panamá • Ley 41 de 1998</span>
+          <span class="badge estado-Enviada"
+            >Sello Criptográfico HMAC-SHA256</span
+          >
+        </div>
+        <h1 id="tituloVerificacion">
+          Verificación Oficial de Dictámenes Ambientales
+        </h1>
+        <p>
+          Valide la autenticidad y vigencia de cualquier Dictamen Ambiental o
+          Constancia emitida por la Ventanilla Única Digital de MiAmbiente
+          escaneando su código QR o ingresando el ID de expediente y folio
+          oficial. Esta consulta protege la privacidad del titular y omite datos
+          personales o anexos internos.
+        </p>
+      </section>
+
+      <!-- Formulario de Consulta Manual / QR -->
+      <section
+        id="cardConsultaManual"
+        class="card"
+        data-reveal
+        aria-labelledby="tituloConsultaManual"
+      >
+        <div class="card-header">
+          <div>
+            <h2 id="tituloConsultaManual">Consultar Folio Oficial</h2>
+            <p class="card-subtitle">
+              Ingrese los datos exactamente como aparecen en el encabezado y
+              sello QR del documento PDF
+            </p>
+          </div>
+          <span class="badge estado-Borrador">Sin inicio de sesión</span>
+        </div>
+
+        <div
+          id="alertaVerificacion"
+          class="alert"
+          role="alert"
+          aria-live="polite"
+        ></div>
+
+        <form id="formVerificarDictamen" novalidate>
+          <div class="verify-form-grid">
+            <div class="form-group">
+              <label for="expediente_id">ID de Expediente *</label>
+              <input
+                type="number"
+                id="expediente_id"
+                name="expediente_id"
+                class="form-control"
+                min="1"
+                step="1"
+                inputmode="numeric"
+                placeholder="Ej. 13"
+                required
+              />
+              <span class="verify-field-hint"
+                >Número entero del expediente</span
+              >
+            </div>
+
+            <div class="form-group">
+              <label for="folio_dictamen"
+                >Folio Verificable del Dictamen *</label
+              >
+              <input
+                type="text"
+                id="folio_dictamen"
+                name="folio_dictamen"
+                class="form-control verify-folio-input"
+                placeholder="MIA-2026-00013-XXXXXXXX-YYYYYYYY"
+                autocomplete="off"
+                spellcheck="false"
+                maxlength="40"
+                required
+              />
+              <span class="verify-field-hint">
+                Formato oficial: MIA-AAAA-NNNNN-XXXXXXXX-YYYYYYYY
+              </span>
+            </div>
+          </div>
+
+          <div class="toolbar-actions" style="margin-top: 0.35rem">
+            <button
+              type="submit"
+              id="btnVerificarDictamen"
+              class="btn btn-primary"
+            >
+              Verificar Dictamen
+            </button>
+            <button
+              type="button"
+              id="btnLimpiarConsulta"
+              class="btn btn-secondary"
+            >
+              Limpiar
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Panel de Resultado de Verificación -->
+      <section
+        id="panelResultadoVerificacion"
+        class="card verify-result-card"
+        aria-live="polite"
+        aria-atomic="true"
+      ></section>
+    </main>
+
+    <script src="js/ui.js"></script>
+    <script src="js/verificar-dictamen.js"></script>
+  </body>
+</html>

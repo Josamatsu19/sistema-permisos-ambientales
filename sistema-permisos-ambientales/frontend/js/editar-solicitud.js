@@ -1,5 +1,8 @@
 document.addEventListener("DOMContentLoaded", () => {
   const UI = window.MiAmbienteUI;
+  const SplitViewer = window.MiAmbienteSplitViewer;
+  const DiffViewer = window.MiAmbienteDiffViewer;
+
   const session = UI.requireAuth();
   if (!session) return;
 
@@ -11,8 +14,12 @@ document.addEventListener("DOMContentLoaded", () => {
     "image/jpg",
     "image/png",
   ];
+  const EXTENSIONES_VALIDAS = /\.(pdf|jpe?g|png)$/i;
 
   const usuarioActual = session.usuario;
+  const esEvaluadorOAdmin =
+    usuarioActual.rol === "evaluador" || usuarioActual.rol === "admin";
+
   const params = new URLSearchParams(window.location.search);
   const solicitudIdActual = params.get("id");
 
@@ -21,7 +28,18 @@ document.addEventListener("DOMContentLoaded", () => {
     return;
   }
 
-  let expedienteSoloLectura = false;
+  // Estado reactivo compartido entre la vista principal y el Visor Split-Screen
+  const expedienteState = {
+    solicitud: null,
+    documentos: [],
+    checklist: [],
+    progreso: null,
+    observaciones: [],
+    soloLectura: false,
+  };
+
+  let archivoSeleccionado = null;
+  let dragDepth = 0;
 
   // Referencias DOM principales
   const navUsuarioDetalle = document.getElementById("navUsuarioDetalle");
@@ -30,6 +48,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const panelEvaluadorRevision = document.getElementById(
     "panelEvaluadorRevision",
   );
+  const btnAbrirSplitHeader = document.getElementById("btnAbrirSplitHeader");
+  const btnAbrirSplitDocs = document.getElementById("btnAbrirSplitDocs");
 
   const formEditarSolicitud = document.getElementById("formEditarSolicitud");
   const btnGuardarCambios = document.getElementById("btnGuardarCambios");
@@ -52,11 +72,24 @@ document.addEventListener("DOMContentLoaded", () => {
     "textoDictamenClasificacion",
   );
 
+  // Referencias Dropzone Magnética + Progreso Real
   const formSubirDocumento = document.getElementById("formSubirDocumento");
+  const dropzoneEl = document.getElementById("dropzoneDocumentos");
+  const inputArchivo = document.getElementById("archivo_adjunto");
+  const previewBox = document.getElementById("dropzoneFilePreview");
+  const previewFileType = document.getElementById("previewFileType");
+  const previewFileName = document.getElementById("previewFileName");
+  const previewFileSize = document.getElementById("previewFileSize");
+  const btnQuitarArchivo = document.getElementById("btnQuitarArchivo");
+  const uploadProgressBox = document.getElementById("uploadProgressBox");
+  const uploadProgressLabel = document.getElementById("uploadProgressLabel");
+  const uploadProgressPct = document.getElementById("uploadProgressPct");
+  const uploadProgressBar = document.getElementById("uploadProgressBar");
   const btnSubirDocumento = document.getElementById("btnSubirDocumento");
   const listaDocumentos = document.getElementById("listaDocumentos");
   const badgeTotalDocumentos = document.getElementById("badgeTotalDocumentos");
 
+  // Referencias Checklist, Observaciones y Timeline
   const contenedorChecklist = document.getElementById("contenedorChecklist");
   const badgeProgresoChecklist = document.getElementById(
     "badgeProgresoChecklist",
@@ -79,17 +112,18 @@ document.addEventListener("DOMContentLoaded", () => {
   const btnRefrescarHistorial = document.getElementById(
     "btnRefrescarHistorial",
   );
+  const timelineToolbar = document.getElementById("timelineToolbar");
   const contenedorHistorial = document.getElementById("contenedorHistorial");
 
   // Inicializar identidad en navbar y panel de evaluador
   navUsuarioDetalle.textContent = usuarioActual.nombre || "Usuario";
   navRolDetalle.textContent = usuarioActual.rol || "solicitante";
 
-  if (usuarioActual.rol === "evaluador" || usuarioActual.rol === "admin") {
+  if (esEvaluadorOAdmin) {
     panelEvaluadorRevision.style.display = "block";
   }
 
-  // Enlace de formularios
+  // Enlace de formularios y disparadores Split-Screen
   formEditarSolicitud.addEventListener("submit", actualizarDatosProyecto);
   formClasificacion.addEventListener("submit", guardarClasificacion);
   formSubirDocumento.addEventListener("submit", subirDocumentoAdjunto);
@@ -97,7 +131,129 @@ document.addEventListener("DOMContentLoaded", () => {
   formNuevaObservacion.addEventListener("submit", registrarObservacion);
   btnRefrescarHistorial.addEventListener("click", () => cargarHistorial(true));
 
-  // Delegación de eventos en Documentos (Ver / Descargar autenticados con JWT y Eliminar)
+  btnAbrirSplitHeader.addEventListener("click", () => abrirSplitScreen());
+  btnAbrirSplitDocs.addEventListener("click", () => abrirSplitScreen());
+
+  /* =========================================================================
+   * ZONA DRAG & DROP MAGNÉTICA (SPRINT 9)
+   * ========================================================================= */
+  function obtenerEtiquetaTipoArchivo(file) {
+    const mime = String(file.type || "").toLowerCase();
+    const name = String(file.name || "").toLowerCase();
+    if (mime === "application/pdf" || name.endsWith(".pdf")) return "PDF";
+    if (mime === "image/png" || name.endsWith(".png")) return "PNG";
+    return "JPG";
+  }
+
+  function limpiarArchivoSeleccionado() {
+    archivoSeleccionado = null;
+    inputArchivo.value = "";
+    previewBox.classList.remove("is-visible");
+    previewFileName.textContent = "";
+    previewFileSize.textContent = "";
+  }
+
+  function seleccionarArchivo(file) {
+    if (!file) return;
+
+    if (expedienteState.soloLectura) {
+      UI.showAlert(
+        "alertaDetalle",
+        "No se pueden adjuntar archivos en un expediente en estado final.",
+        "warning",
+      );
+      return;
+    }
+
+    if (file.size > MAX_FILE_SIZE_BYTES) {
+      limpiarArchivoSeleccionado();
+      UI.showAlert(
+        "alertaDetalle",
+        "El archivo excede el tamaño máximo permitido de 5 MB.",
+        "error",
+      );
+      return;
+    }
+
+    const mimeValido = file.type && TIPOS_MIME_VALIDOS.includes(file.type);
+    const extValida = EXTENSIONES_VALIDAS.test(file.name || "");
+    if (!mimeValido && !extValida) {
+      limpiarArchivoSeleccionado();
+      UI.showAlert(
+        "alertaDetalle",
+        "Formato no permitido. Solo se aceptan archivos PDF, JPG y PNG.",
+        "error",
+      );
+      return;
+    }
+
+    archivoSeleccionado = file;
+    previewFileType.textContent = obtenerEtiquetaTipoArchivo(file);
+    previewFileName.textContent = file.name;
+    previewFileSize.textContent = UI.formatFileSize(file.size);
+    previewBox.classList.add("is-visible");
+  }
+
+  dropzoneEl.addEventListener("click", () => {
+    if (expedienteState.soloLectura) return;
+    inputArchivo.click();
+  });
+
+  dropzoneEl.addEventListener("keydown", (event) => {
+    if (expedienteState.soloLectura) return;
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      inputArchivo.click();
+    }
+  });
+
+  inputArchivo.addEventListener("change", () => {
+    if (inputArchivo.files && inputArchivo.files.length > 0) {
+      seleccionarArchivo(inputArchivo.files[0]);
+    }
+  });
+
+  dropzoneEl.addEventListener("dragenter", (event) => {
+    event.preventDefault();
+    if (expedienteState.soloLectura) return;
+    dragDepth += 1;
+    dropzoneEl.classList.add("is-dragover");
+  });
+
+  dropzoneEl.addEventListener("dragover", (event) => {
+    event.preventDefault();
+    if (expedienteState.soloLectura) return;
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = "copy";
+    }
+    dropzoneEl.classList.add("is-dragover");
+  });
+
+  dropzoneEl.addEventListener("dragleave", (event) => {
+    event.preventDefault();
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) {
+      dropzoneEl.classList.remove("is-dragover");
+    }
+  });
+
+  dropzoneEl.addEventListener("drop", (event) => {
+    event.preventDefault();
+    dragDepth = 0;
+    dropzoneEl.classList.remove("is-dragover");
+
+    if (expedienteState.soloLectura) return;
+    const files = event.dataTransfer ? event.dataTransfer.files : null;
+    if (files && files.length > 0) {
+      seleccionarArchivo(files[0]);
+    }
+  });
+
+  btnQuitarArchivo.addEventListener("click", limpiarArchivoSeleccionado);
+
+  /* =========================================================================
+   * DELEGACIÓN DE EVENTOS (DOCUMENTOS, CHECKLIST Y OBSERVACIONES)
+   * ========================================================================= */
   listaDocumentos.addEventListener("click", async (event) => {
     const button = event.target.closest("[data-doc-action]");
     if (!button) return;
@@ -106,6 +262,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const docId = Number(button.dataset.docId);
     const docName = button.dataset.docName || `documento-${docId}`;
     if (!docId) return;
+
+    if (action === "split") {
+      abrirSplitScreen(docId, "checklist");
+      return;
+    }
 
     if (action === "ver" || action === "descargar") {
       UI.setButtonLoading(
@@ -132,7 +293,6 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  // Delegación de eventos en Checklist
   contenedorChecklist.addEventListener("change", (event) => {
     const checkbox = event.target.closest("input[data-requisito-id]");
     if (!checkbox) return;
@@ -141,7 +301,6 @@ document.addEventListener("DOMContentLoaded", () => {
     alternarRequisitoChecklist(requisitoId, checkbox.checked, checkbox);
   });
 
-  // Delegación de eventos en Observaciones
   listaObservaciones.addEventListener("click", (event) => {
     const button = event.target.closest("[data-obs-id]");
     if (!button) return;
@@ -151,16 +310,69 @@ document.addEventListener("DOMContentLoaded", () => {
     marcarObservacionResuelta(obsId, nextResuelta, button);
   });
 
+  /* =========================================================================
+   * SINCRONIZACIÓN CON VISOR SPLIT-SCREEN (SPRINT 9)
+   * ========================================================================= */
+  function obtenerTituloExpediente() {
+    if (!expedienteState.solicitud) return `Expediente #${solicitudIdActual}`;
+    return `Expediente #${expedienteState.solicitud.id}: ${expedienteState.solicitud.nombre_proyecto}`;
+  }
+
+  function sincronizarSplitViewer() {
+    if (!SplitViewer || !SplitViewer.isOpen()) return;
+    SplitViewer.updateState({
+      tituloExpediente: obtenerTituloExpediente(),
+      documentos: expedienteState.documentos,
+      checklist: expedienteState.checklist,
+      progreso: expedienteState.progreso,
+      observaciones: expedienteState.observaciones,
+      soloLectura: expedienteState.soloLectura,
+      puedeCrearObservacion: esEvaluadorOAdmin,
+    });
+  }
+
+  function abrirSplitScreen(docIdInicial = null, tabInicial = "checklist") {
+    if (!SplitViewer) return;
+
+    SplitViewer.open({
+      tituloExpediente: obtenerTituloExpediente(),
+      documentos: expedienteState.documentos,
+      documentoInicialId: docIdInicial,
+      checklist: expedienteState.checklist,
+      progreso: expedienteState.progreso,
+      observaciones: expedienteState.observaciones,
+      soloLectura: expedienteState.soloLectura,
+      puedeCrearObservacion: esEvaluadorOAdmin,
+      tabInicial,
+      onToggleChecklist: async (reqId, cumplido) =>
+        ejecutarToggleChecklist(reqId, cumplido),
+      onToggleObservacion: async (obsId, resuelta) =>
+        ejecutarToggleObservacion(obsId, resuelta),
+      onAddObservacion: async (tipo, comentario) =>
+        ejecutarRegistrarObservacion(tipo, comentario),
+    });
+  }
+
+  /* =========================================================================
+   * ESTADO SOLO LECTURA Y VISUALIZACIÓN DE DICTAMEN
+   * ========================================================================= */
   function aplicarModoSoloLectura(solicitud) {
-    expedienteSoloLectura =
+    expedienteState.soloLectura =
       usuarioActual.rol === "solicitante" &&
       ESTADOS_FINALES.includes(solicitud.estado);
 
-    if (expedienteSoloLectura) {
-      bannerEstadoFinal.textContent = `Este expediente se encuentra en estado oficial "${solicitud.estado}". En este estado final, el promotor únicamente puede consultar y descargar la información registrada.`;
+    if (expedienteState.soloLectura) {
+      bannerEstadoFinal.textContent = `Este expediente se encuentra en estado oficial "${solicitud.estado}". En este estado final, el promotor únicamente puede consultar, revisar en Split-Screen y descargar la información registrada.`;
       bannerEstadoFinal.style.display = "flex";
+      dropzoneEl.classList.add("is-disabled");
+      dropzoneEl.setAttribute("aria-disabled", "true");
+      dropzoneEl.setAttribute("tabindex", "-1");
+      limpiarArchivoSeleccionado();
     } else {
       bannerEstadoFinal.style.display = "none";
+      dropzoneEl.classList.remove("is-disabled");
+      dropzoneEl.removeAttribute("aria-disabled");
+      dropzoneEl.setAttribute("tabindex", "0");
     }
 
     [formEditarSolicitud, formClasificacion, formSubirDocumento].forEach(
@@ -169,7 +381,7 @@ document.addEventListener("DOMContentLoaded", () => {
         form
           .querySelectorAll("input, select, textarea, button")
           .forEach((control) => {
-            control.disabled = expedienteSoloLectura;
+            control.disabled = expedienteState.soloLectura;
           });
       },
     );
@@ -215,6 +427,9 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  /* =========================================================================
+   * CARGA INTEGRAL DEL EXPEDIENTE
+   * ========================================================================= */
   async function cargarExpedienteCompleto(mostrarSkeletons = false) {
     if (mostrarSkeletons) {
       UI.renderListSkeleton(listaDocumentos, 2);
@@ -238,6 +453,12 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       const s = data.solicitud;
+      expedienteState.solicitud = s;
+      expedienteState.documentos = data.documentos || [];
+      expedienteState.checklist = data.checklist || [];
+      expedienteState.progreso = data.progreso_checklist || null;
+      expedienteState.observaciones = data.observaciones || [];
+
       document.getElementById("tituloExpediente").textContent =
         `Expediente #${s.id}: ${s.nombre_proyecto}`;
       document.getElementById("subtituloExpediente").textContent =
@@ -286,9 +507,10 @@ document.addEventListener("DOMContentLoaded", () => {
       actualizarVisualDictamen(data.clasificacion_ambiental || null);
 
       aplicarModoSoloLectura(s);
-      renderizarDocumentos(data.documentos || []);
-      renderizarChecklist(data.checklist || [], data.progreso_checklist);
-      renderizarObservaciones(data.observaciones || []);
+      renderizarDocumentos(expedienteState.documentos);
+      renderizarChecklist(expedienteState.checklist, expedienteState.progreso);
+      renderizarObservaciones(expedienteState.observaciones);
+      sincronizarSplitViewer();
     } catch (error) {
       if (!String(error.message || "").includes("Sesión expirada")) {
         UI.showAlert(
@@ -300,9 +522,12 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  /* =========================================================================
+   * MUTACIONES DE DATOS GENERALES Y CLASIFICACIÓN
+   * ========================================================================= */
   async function actualizarDatosProyecto(e) {
     e.preventDefault();
-    if (expedienteSoloLectura) return;
+    if (expedienteState.soloLectura) return;
 
     const payload = {
       nombre_proyecto: document
@@ -371,7 +596,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   async function guardarClasificacion(e) {
     e.preventDefault();
-    if (expedienteSoloLectura) return;
+    if (expedienteState.soloLectura) return;
 
     const hectareas = parseFloat(
       document.getElementById("clas_hectareas").value,
@@ -433,12 +658,15 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  /* =========================================================================
+   * DOCUMENTOS ADJUNTOS (SUBIDA CON PROGRESO REAL + SPLIT-SCREEN)
+   * ========================================================================= */
   function renderizarDocumentos(documentos) {
     const lista = Array.isArray(documentos) ? documentos : [];
     badgeTotalDocumentos.textContent = `${lista.length} ${lista.length === 1 ? "archivo" : "archivos"}`;
 
     if (lista.length === 0) {
-      listaDocumentos.innerHTML = `<p class="empty-state" style="padding: 1.1rem 0.5rem">No hay documentos adjuntos todavía.</p>`;
+      listaDocumentos.innerHTML = `<p class="empty-state" style="padding: 1.1rem 0.5rem">No hay documentos adjuntos todavía. Arrastre un archivo arriba para comenzar.</p>`;
       return;
     }
 
@@ -447,13 +675,10 @@ document.addEventListener("DOMContentLoaded", () => {
         const docId = Number(doc.id) || 0;
         const nombreSeguro = UI.escapeHtml(doc.nombre_original);
         const tipoSeguro = UI.escapeHtml(doc.tipo_documento || "Anexo Técnico");
-        const tamanoKb = Math.max(
-          1,
-          Math.round((Number(doc.tamano_bytes) || 0) / 1024),
-        );
+        const tamanoTexto = UI.formatFileSize(doc.tamano_bytes);
         const fechaTexto = UI.escapeHtml(UI.formatDateTime(doc.fecha_subida));
 
-        const botonEliminar = expedienteSoloLectura
+        const botonEliminar = expedienteState.soloLectura
           ? ""
           : `<button
                type="button"
@@ -470,10 +695,20 @@ document.addEventListener("DOMContentLoaded", () => {
             <div>
               <strong>${nombreSeguro}</strong><br />
               <span class="checklist-desc">
-                ${tipoSeguro} • ${tamanoKb} KB • ${fechaTexto}
+                ${tipoSeguro} • ${tamanoTexto} • ${fechaTexto}
               </span>
             </div>
             <div class="doc-actions">
+              <button
+                type="button"
+                class="btn btn-primary btn-sm"
+                data-doc-action="split"
+                data-doc-id="${docId}"
+                data-doc-name="${nombreSeguro}"
+                title="Revisar lado a lado con el checklist"
+              >
+                Revisar
+              </button>
               <button
                 type="button"
                 class="btn btn-secondary btn-sm"
@@ -481,7 +716,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 data-doc-id="${docId}"
                 data-doc-name="${nombreSeguro}"
               >
-                Ver
+                Pestaña
               </button>
               <button
                 type="button"
@@ -507,57 +742,52 @@ document.addEventListener("DOMContentLoaded", () => {
 
   async function subirDocumentoAdjunto(e) {
     e.preventDefault();
-    if (expedienteSoloLectura) return;
+    if (expedienteState.soloLectura) return;
 
-    const inputArchivo = document.getElementById("archivo_adjunto");
+    const archivo =
+      archivoSeleccionado ||
+      (inputArchivo.files && inputArchivo.files.length > 0
+        ? inputArchivo.files[0]
+        : null);
+
+    if (!archivo) {
+      UI.showAlert(
+        "alertaDetalle",
+        "Arrastre o seleccione un archivo PDF, JPG o PNG para adjuntar.",
+        "error",
+      );
+      return;
+    }
+
     const tipoDoc = document.getElementById("tipo_documento").value;
-
-    if (!inputArchivo.files || inputArchivo.files.length === 0) {
-      UI.showAlert(
-        "alertaDetalle",
-        "Seleccione un archivo PDF, JPG o PNG para adjuntar.",
-        "error",
-      );
-      return;
-    }
-
-    const archivo = inputArchivo.files[0];
-
-    if (archivo.size > MAX_FILE_SIZE_BYTES) {
-      UI.showAlert(
-        "alertaDetalle",
-        "El archivo excede el tamaño máximo permitido de 5 MB.",
-        "error",
-      );
-      return;
-    }
-
-    if (archivo.type && !TIPOS_MIME_VALIDOS.includes(archivo.type)) {
-      UI.showAlert(
-        "alertaDetalle",
-        "Formato no permitido. Solo se aceptan archivos PDF, JPG y PNG.",
-        "error",
-      );
-      return;
-    }
-
     const formData = new FormData();
     formData.append("archivo", archivo);
     formData.append("tipo_documento", tipoDoc);
 
     UI.setButtonLoading(btnSubirDocumento, true, "Subiendo...");
+    uploadProgressBox.classList.add("is-visible");
+    uploadProgressLabel.textContent = `Subiendo "${archivo.name}"...`;
+    uploadProgressPct.textContent = "0%";
+    uploadProgressBar.style.width = "0%";
 
     try {
-      const { ok, data } = await UI.apiFetch(
+      const { ok, data } = await UI.uploadFileWithProgress(
         `/solicitudes/${encodeURIComponent(solicitudIdActual)}/documentos`,
+        formData,
         {
-          method: "POST",
-          body: formData,
+          onProgress: ({ percent }) => {
+            uploadProgressPct.textContent = `${percent}%`;
+            uploadProgressBar.style.width = `${percent}%`;
+            if (percent >= 100) {
+              uploadProgressLabel.textContent =
+                "Procesando y registrando en bitácora...";
+            }
+          },
         },
       );
 
       if (ok && data) {
-        inputArchivo.value = "";
+        limpiarArchivoSeleccionado();
         UI.showAlert(
           "alertaDetalle",
           "Documento adjuntado exitosamente.",
@@ -578,12 +808,17 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!String(error.message || "").includes("Sesión expirada")) {
         UI.showAlert(
           "alertaDetalle",
-          "Error de red al subir el archivo.",
+          error.message || "Error de red al subir el archivo.",
           "error",
         );
       }
     } finally {
       UI.setButtonLoading(btnSubirDocumento, false);
+      setTimeout(() => {
+        uploadProgressBox.classList.remove("is-visible");
+        uploadProgressBar.style.width = "0%";
+        uploadProgressPct.textContent = "0%";
+      }, 450);
     }
   }
 
@@ -626,6 +861,9 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  /* =========================================================================
+   * CHECKLIST NORMATIVO (SINCRONIZADO CON SPLIT-SCREEN)
+   * ========================================================================= */
   function renderizarChecklist(items, progreso) {
     const lista = Array.isArray(items) ? items : [];
     const pct = progreso ? Number(progreso.porcentaje_avance) || 0 : 0;
@@ -664,7 +902,7 @@ document.addEventListener("DOMContentLoaded", () => {
                   type="checkbox"
                   data-requisito-id="${reqId}"
                   ${cumplido ? "checked" : ""}
-                  ${expedienteSoloLectura ? "disabled" : ""}
+                  ${expedienteState.soloLectura ? "disabled" : ""}
                   style="margin-top: 0.22rem"
                 />
                 <span>
@@ -688,13 +926,8 @@ document.addEventListener("DOMContentLoaded", () => {
     );
   }
 
-  async function alternarRequisitoChecklist(requisitoId, cumplido, checkboxEl) {
-    if (expedienteSoloLectura) {
-      checkboxEl.checked = !cumplido;
-      return;
-    }
-
-    checkboxEl.disabled = true;
+  async function ejecutarToggleChecklist(requisitoId, cumplido) {
+    if (expedienteState.soloLectura) return false;
 
     try {
       const { ok, data } = await UI.apiFetch(
@@ -706,25 +939,32 @@ document.addEventListener("DOMContentLoaded", () => {
       );
 
       if (ok && data) {
-        renderizarChecklist(data.checklist, data.progreso);
+        expedienteState.checklist = data.checklist || [];
+        expedienteState.progreso = data.progreso || null;
+        renderizarChecklist(
+          expedienteState.checklist,
+          expedienteState.progreso,
+        );
+        sincronizarSplitViewer();
         UI.showToast(
           data.mensaje || "Requisito del checklist actualizado.",
           "success",
           2800,
         );
         cargarHistorial(false);
-      } else {
-        checkboxEl.checked = !cumplido;
-        checkboxEl.disabled = false;
-        UI.showAlert(
-          "alertaDetalle",
-          (data && data.mensaje) || "Error al actualizar requisito.",
-          "error",
-        );
+        return {
+          checklist: expedienteState.checklist,
+          progreso: expedienteState.progreso,
+        };
       }
+
+      UI.showAlert(
+        "alertaDetalle",
+        (data && data.mensaje) || "Error al actualizar requisito.",
+        "error",
+      );
+      return false;
     } catch (error) {
-      checkboxEl.checked = !cumplido;
-      checkboxEl.disabled = false;
       if (!String(error.message || "").includes("Sesión expirada")) {
         UI.showAlert(
           "alertaDetalle",
@@ -732,9 +972,27 @@ document.addEventListener("DOMContentLoaded", () => {
           "error",
         );
       }
+      return false;
     }
   }
 
+  async function alternarRequisitoChecklist(requisitoId, cumplido, checkboxEl) {
+    if (expedienteState.soloLectura) {
+      checkboxEl.checked = !cumplido;
+      return;
+    }
+
+    checkboxEl.disabled = true;
+    const resultado = await ejecutarToggleChecklist(requisitoId, cumplido);
+    if (!resultado) {
+      checkboxEl.checked = !cumplido;
+      checkboxEl.disabled = false;
+    }
+  }
+
+  /* =========================================================================
+   * REVISIÓN TÉCNICA Y OBSERVACIONES (SINCRONIZADAS CON SPLIT-SCREEN)
+   * ========================================================================= */
   function renderizarObservaciones(observaciones) {
     const lista = Array.isArray(observaciones) ? observaciones : [];
     const abiertas = lista.filter((o) => Number(o.resuelta) !== 1).length;
@@ -758,7 +1016,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const fecha = UI.escapeHtml(UI.formatDateTime(obs.fecha_creacion));
         const comentario = UI.escapeHtml(obs.comentario || "");
 
-        const accionHtml = expedienteSoloLectura
+        const accionHtml = expedienteState.soloLectura
           ? `<span class="badge ${resuelta ? "estado-Aprobada" : "estado-Con-Observaciones"}">${resuelta ? "Subsanada" : "Pendiente"}</span>`
           : `<button
                type="button"
@@ -835,6 +1093,47 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  async function ejecutarRegistrarObservacion(tipo, comentario) {
+    try {
+      const { ok, data } = await UI.apiFetch(
+        `/solicitudes/${encodeURIComponent(solicitudIdActual)}/observaciones`,
+        {
+          method: "POST",
+          body: JSON.stringify({ tipo, comentario }),
+        },
+      );
+
+      if (ok && data) {
+        UI.showAlert(
+          "alertaDetalle",
+          "Observación registrada y trazabilidad actualizada.",
+          "success",
+        );
+        await Promise.all([
+          cargarExpedienteCompleto(false),
+          cargarHistorial(false),
+        ]);
+        return true;
+      }
+
+      UI.showAlert(
+        "alertaDetalle",
+        (data && data.mensaje) || "Error al registrar observación.",
+        "error",
+      );
+      return false;
+    } catch (error) {
+      if (!String(error.message || "").includes("Sesión expirada")) {
+        UI.showAlert(
+          "alertaDetalle",
+          "Error al registrar la observación.",
+          "error",
+        );
+      }
+      return false;
+    }
+  }
+
   async function registrarObservacion(e) {
     e.preventDefault();
     const tipo = document.getElementById("tipo_observacion").value;
@@ -852,49 +1151,18 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     UI.setButtonLoading(btnRegistrarObservacion, true, "Registrando...");
-
     try {
-      const { ok, data } = await UI.apiFetch(
-        `/solicitudes/${encodeURIComponent(solicitudIdActual)}/observaciones`,
-        {
-          method: "POST",
-          body: JSON.stringify({ tipo, comentario }),
-        },
-      );
-
-      if (ok && data) {
+      const exito = await ejecutarRegistrarObservacion(tipo, comentario);
+      if (exito) {
         inputComentario.value = "";
-        UI.showAlert(
-          "alertaDetalle",
-          "Observación registrada y trazabilidad actualizada.",
-          "success",
-        );
-        await Promise.all([
-          cargarExpedienteCompleto(false),
-          cargarHistorial(false),
-        ]);
-      } else {
-        UI.showAlert(
-          "alertaDetalle",
-          (data && data.mensaje) || "Error al registrar observación.",
-          "error",
-        );
-      }
-    } catch (error) {
-      if (!String(error.message || "").includes("Sesión expirada")) {
-        UI.showAlert(
-          "alertaDetalle",
-          "Error al registrar la observación.",
-          "error",
-        );
       }
     } finally {
       UI.setButtonLoading(btnRegistrarObservacion, false);
     }
   }
 
-  async function marcarObservacionResuelta(obsId, resuelta, buttonEl) {
-    UI.setButtonLoading(buttonEl, true, "Actualizando...");
+  async function ejecutarToggleObservacion(obsId, resuelta) {
+    if (expedienteState.soloLectura) return false;
 
     try {
       const { ok, data } = await UI.apiFetch(
@@ -911,14 +1179,15 @@ document.addEventListener("DOMContentLoaded", () => {
           cargarExpedienteCompleto(false),
           cargarHistorial(false),
         ]);
-      } else {
-        UI.showAlert(
-          "alertaDetalle",
-          (data && data.mensaje) || "No se pudo actualizar la observación.",
-          "error",
-        );
-        UI.setButtonLoading(buttonEl, false);
+        return true;
       }
+
+      UI.showAlert(
+        "alertaDetalle",
+        (data && data.mensaje) || "No se pudo actualizar la observación.",
+        "error",
+      );
+      return false;
     } catch (error) {
       if (!String(error.message || "").includes("Sesión expirada")) {
         UI.showAlert(
@@ -926,11 +1195,22 @@ document.addEventListener("DOMContentLoaded", () => {
           "Error al actualizar la observación.",
           "error",
         );
-        UI.setButtonLoading(buttonEl, false);
       }
+      return false;
     }
   }
 
+  async function marcarObservacionResuelta(obsId, resuelta, buttonEl) {
+    UI.setButtonLoading(buttonEl, true, "Actualizando...");
+    const ok = await ejecutarToggleObservacion(obsId, resuelta);
+    if (!ok) {
+      UI.setButtonLoading(buttonEl, false);
+    }
+  }
+
+  /* =========================================================================
+   * LÍNEA DE TIEMPO CINEMATOGRÁFICA + DIFF VIEWER (SPRINT 9)
+   * ========================================================================= */
   async function cargarHistorial(mostrarSkeleton = false) {
     if (mostrarSkeleton) {
       UI.renderTimelineSkeleton(contenedorHistorial, 4);
@@ -949,45 +1229,13 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       const historial = Array.isArray(data.historial) ? data.historial : [];
-      if (historial.length === 0) {
-        contenedorHistorial.innerHTML = `<p class="empty-state" style="padding: 1rem">Sin registros en la bitácora.</p>`;
-        return;
+      if (DiffViewer && typeof DiffViewer.render === "function") {
+        DiffViewer.render({
+          toolbarEl: timelineToolbar,
+          listEl: contenedorHistorial,
+          historial,
+        });
       }
-
-      contenedorHistorial.innerHTML = historial
-        .map((h) => {
-          const accion = UI.escapeHtml(h.accion || "Evento");
-          const usuarioNombre = UI.escapeHtml(h.usuario_nombre || "Sistema");
-          const usuarioRol = UI.escapeHtml(h.usuario_rol || "sistema");
-          const fecha = UI.escapeHtml(UI.formatDateTime(h.fecha_registro));
-          const estadoAnt = UI.escapeHtml(h.estado_anterior || "Inicial");
-          const estadoNuevo = UI.escapeHtml(h.estado_nuevo || "-");
-          const detalle = UI.escapeHtml(h.detalle || "");
-
-          const transicionHtml =
-            h.estado_anterior || h.estado_nuevo
-              ? `<div class="timeline-transition">
-                   Transición: <strong>${estadoAnt}</strong> → <strong>${estadoNuevo}</strong>
-                 </div>`
-              : "";
-
-          return `
-            <article class="timeline-item">
-              <div class="timeline-meta">
-                <span><strong>${accion}</strong> • Por: ${usuarioNombre} (${usuarioRol})</span>
-                <span>${fecha}</span>
-              </div>
-              ${transicionHtml}
-              <p class="timeline-detail">${detalle}</p>
-            </article>
-          `;
-        })
-        .join("");
-
-      UI.applyStaggerReveal(
-        contenedorHistorial.querySelectorAll(".timeline-item"),
-        45,
-      );
     } catch (error) {
       if (!String(error.message || "").includes("Sesión expirada")) {
         contenedorHistorial.innerHTML = `<p class="empty-state" style="padding: 1rem">Error de conexión al cargar el historial.</p>`;

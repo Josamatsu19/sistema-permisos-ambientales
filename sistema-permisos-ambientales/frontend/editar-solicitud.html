@@ -74,6 +74,13 @@
             <span id="badgeCategoriaActual" class="badge cat-Pendiente"
               >Pendiente</span
             >
+            <button
+              type="button"
+              id="btnAbrirSplitHeader"
+              class="btn btn-primary btn-sm"
+            >
+              Revisión Split-Screen
+            </button>
           </div>
         </div>
       </section>
@@ -273,18 +280,28 @@
             </form>
           </section>
 
-          <!-- 3. Gestión de Documentos Adjuntos (Sprint 3: HU-09 a HU-11) -->
+          <!-- 3. Documentos Adjuntos: Dropzone Magnética + Visor Split-Screen (Sprint 3 & Sprint 9) -->
           <section class="card" data-reveal>
             <div class="card-header">
               <div>
-                <h3>3. Documentos Adjuntos (Sprint 3: HU-09 a HU-11)</h3>
+                <h3>3. Documentos Adjuntos (HU-09 a HU-11 • Split-Screen)</h3>
                 <p class="card-subtitle">
-                  Acceso seguro con autenticación JWT (PDF, JPG, PNG máx. 5 MB)
+                  Arrastre anexos técnicos (PDF, JPG, PNG máx. 5 MB) y revíselos
+                  lado a lado con el checklist
                 </p>
               </div>
-              <span id="badgeTotalDocumentos" class="badge estado-Borrador"
-                >0 archivos</span
-              >
+              <div class="toolbar-actions">
+                <span id="badgeTotalDocumentos" class="badge estado-Borrador"
+                  >0 archivos</span
+                >
+                <button
+                  type="button"
+                  id="btnAbrirSplitDocs"
+                  class="btn btn-secondary btn-sm"
+                >
+                  Abrir Split-Screen
+                </button>
+              </div>
             </div>
 
             <form
@@ -292,38 +309,104 @@
               style="margin-bottom: 1.15rem"
               novalidate
             >
-              <div class="grid-2">
-                <div class="form-group">
-                  <label for="tipo_documento">Tipo de Documento</label>
-                  <select id="tipo_documento" class="form-control">
-                    <option value="Estudio de Impacto Ambiental (PDF)">
-                      Estudio de Impacto Ambiental (PDF)
-                    </option>
-                    <option value="Plano Cartográfico / Coordenadas">
-                      Plano Cartográfico / Coordenadas
-                    </option>
-                    <option value="Certificación de Registro Público">
-                      Certificación de Registro Público
-                    </option>
-                    <option value="Plan de Manejo Ambiental (PMA)">
-                      Plan de Manejo Ambiental (PMA)
-                    </option>
-                    <option value="Comprobante de Pago de Tasa">
-                      Comprobante de Pago de Tasa
-                    </option>
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label for="archivo_adjunto"
-                    >Archivo (PDF, JPG, PNG máx. 5 MB)</label
+              <div class="form-group">
+                <label for="tipo_documento">Tipo de Documento</label>
+                <select id="tipo_documento" class="form-control">
+                  <option value="Estudio de Impacto Ambiental (PDF)">
+                    Estudio de Impacto Ambiental (PDF)
+                  </option>
+                  <option value="Plano Cartográfico / Coordenadas">
+                    Plano Cartográfico / Coordenadas
+                  </option>
+                  <option value="Certificación de Registro Público">
+                    Certificación de Registro Público
+                  </option>
+                  <option value="Plan de Manejo Ambiental (PMA)">
+                    Plan de Manejo Ambiental (PMA)
+                  </option>
+                  <option value="Comprobante de Pago de Tasa">
+                    Comprobante de Pago de Tasa
+                  </option>
+                </select>
+              </div>
+
+              <!-- Zona Drag & Drop Magnética (Sprint 9) -->
+              <div
+                id="dropzoneDocumentos"
+                class="dropzone"
+                role="button"
+                tabindex="0"
+                aria-label="Arrastre aquí un documento PDF, JPG o PNG, o pulse para examinar"
+              >
+                <input
+                  type="file"
+                  id="archivo_adjunto"
+                  class="dropzone-input-hidden"
+                  accept=".pdf,.jpg,.jpeg,.png"
+                />
+                <span class="dropzone-icon" aria-hidden="true">
+                  <svg
+                    width="22"
+                    height="22"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
                   >
-                  <input
-                    type="file"
-                    id="archivo_adjunto"
-                    class="form-control"
-                    accept=".pdf,.jpg,.jpeg,.png"
-                    required
-                  />
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="17 8 12 3 7 8"></polyline>
+                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                  </svg>
+                </span>
+                <span class="dropzone-title"
+                  >Arrastre y suelte su archivo aquí</span
+                >
+                <span class="dropzone-hint"
+                  >o haga clic para seleccionar desde su equipo • PDF, JPG o PNG
+                  (máx. 5 MB)</span
+                >
+              </div>
+
+              <!-- Previsualización del archivo seleccionado antes de subir -->
+              <div
+                id="dropzoneFilePreview"
+                class="dropzone-file-preview"
+                aria-live="polite"
+              >
+                <div class="file-preview-info">
+                  <span id="previewFileType" class="file-type-chip">PDF</span>
+                  <div style="min-width: 0">
+                    <div id="previewFileName" class="file-preview-name"></div>
+                    <span id="previewFileSize" class="table-subtext"></span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  id="btnQuitarArchivo"
+                  class="btn btn-secondary btn-sm"
+                >
+                  Quitar
+                </button>
+              </div>
+
+              <!-- Barra de progreso real de carga XHR -->
+              <div
+                id="uploadProgressBox"
+                class="upload-progress-box"
+                aria-live="polite"
+              >
+                <div class="upload-progress-meta">
+                  <span id="uploadProgressLabel">Subiendo documento...</span>
+                  <span id="uploadProgressPct">0%</span>
+                </div>
+                <div class="progress-wrap">
+                  <div
+                    id="uploadProgressBar"
+                    class="progress-bar"
+                    style="width: 0%"
+                  ></div>
                 </div>
               </div>
 
@@ -340,7 +423,7 @@
           </section>
         </div>
 
-        <!-- COLUMNA DERECHA: Checklist + Revisión/Observaciones + Historial -->
+        <!-- COLUMNA DERECHA: Checklist + Revisión/Observaciones + Timeline/Diff Viewer -->
         <div>
           <!-- 4. Checklist de Requisitos (Sprint 5: HU-18 a HU-20) -->
           <section class="card" data-reveal>
@@ -350,7 +433,7 @@
                   4. Checklist de Requisitos Legales (Sprint 5: HU-18 a HU-20)
                 </h3>
                 <p class="card-subtitle">
-                  Verificación normativa obligatoria de MiAmbiente
+                  Verificación normativa sincronizada con el Visor Split-Screen
                 </p>
               </div>
               <span id="badgeProgresoChecklist" class="badge estado-Enviada"
@@ -474,13 +557,14 @@
             <div id="listaObservaciones"></div>
           </section>
 
-          <!-- 6. Línea de Tiempo / Historial y Trazabilidad (Sprint 6: HU-23) -->
+          <!-- 6. Línea de Tiempo Cinematográfica + Diff Viewer (Sprint 6 & Sprint 9) -->
           <section class="card" data-reveal>
             <div class="card-header">
               <div>
-                <h3>6. Línea de Tiempo y Trazabilidad (Sprint 6: HU-23)</h3>
+                <h3>6. Línea de Tiempo y Diff Viewer (HU-23 • Sprint 9)</h3>
                 <p class="card-subtitle">
-                  Bitácora inmutable de cambios, documentos y dictámenes
+                  Bitácora filtrable con comparador visual de cambios (anterior
+                  vs. nuevo)
                 </p>
               </div>
               <button
@@ -492,6 +576,7 @@
               </button>
             </div>
 
+            <div id="timelineToolbar" class="timeline-toolbar"></div>
             <div id="contenedorHistorial" class="timeline"></div>
           </section>
         </div>
@@ -499,6 +584,8 @@
     </main>
 
     <script src="js/ui.js"></script>
+    <script src="js/split-viewer.js"></script>
+    <script src="js/diff-viewer.js"></script>
     <script src="js/editar-solicitud.js"></script>
   </body>
 </html>

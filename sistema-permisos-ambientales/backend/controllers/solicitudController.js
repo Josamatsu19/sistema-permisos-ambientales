@@ -65,6 +65,21 @@ const PLANTILLA_CHECKLIST_MIAMBIENTE = [
 ];
 
 /**
+ * Helper Sprint 9: Normalizar valores textuales para registro estructurado de Diff en historial_solicitudes
+ * Evita comillas dobles internas o saltos de línea que rompan el parseo en diff-viewer.js.
+ */
+function normalizarValorDiff(valor, maxLen = 180) {
+  const limpio = String(valor ?? "")
+    .replace(/\s+/g, " ")
+    .replace(/"/g, "'")
+    .replace(/;/g, ",")
+    .trim();
+
+  if (limpio.length <= maxLen) return limpio;
+  return `${limpio.slice(0, maxLen - 1)}…`;
+}
+
+/**
  * Helper Sprint 6 (HT-16, HT-17, HT-18): Registrar evento en historial_solicitudes
  */
 async function registrarHistorial({
@@ -215,7 +230,7 @@ const crearSolicitud = async (req, res) => {
       accion: "Creación de Solicitud",
       estado_anterior: null,
       estado_nuevo: estadoInicial,
-      detalle: `Solicitud creada para el proyecto "${nombre_proyecto.trim()}" en el sector ${sector.trim()}.`,
+      detalle: `Solicitud creada para el proyecto "${normalizarValorDiff(nombre_proyecto, 120)}" en el sector ${normalizarValorDiff(sector, 80)}.`,
       ip_origen: req.ip,
     });
 
@@ -258,7 +273,7 @@ const crearSolicitud = async (req, res) => {
         accion: "Clasificación Ambiental Preliminar",
         estado_anterior: estadoInicial,
         estado_nuevo: estadoInicial,
-        detalle: `Clasificación preliminar calculada al crear la solicitud: ${calc.categoria_resultante} (${calc.puntaje_total} pts).`,
+        detalle: `Campos modificados: categoria_ambiental: "Pendiente" -> "${calc.categoria_resultante}"; puntaje_impacto: "Sin evaluar" -> "${calc.puntaje_total} pts".`,
         ip_origen: req.ip,
       });
 
@@ -470,7 +485,7 @@ const obtenerSolicitudPorId = async (req, res) => {
 };
 
 /**
- * Sprint 2 - HU-07: Editar una solicitud ambiental y registrar cambios en el historial (HT-16)
+ * Sprint 2 - HU-07 (Enriquecido Sprint 9): Editar solicitud y registrar diff completo en historial (HT-16)
  */
 const actualizarSolicitud = async (req, res) => {
   try {
@@ -525,30 +540,32 @@ const actualizarSolicitud = async (req, res) => {
       ? tipo_permiso.trim()
       : solicitudActual.tipo_permiso;
 
-    // Detectar qué campos cambiaron para dejar trazabilidad detallada (Sprint 6: HT-16)
+    // Detectar qué campos cambiaron con formato uniforme para Diff Viewer (Sprint 6 + Sprint 9)
     const cambiosDetectados = [];
     if (nuevoNombre !== solicitudActual.nombre_proyecto) {
       cambiosDetectados.push(
-        `nombre_proyecto: "${solicitudActual.nombre_proyecto}" -> "${nuevoNombre}"`,
+        `nombre_proyecto: "${normalizarValorDiff(solicitudActual.nombre_proyecto)}" -> "${normalizarValorDiff(nuevoNombre)}"`,
       );
     }
     if (nuevaUbicacion !== solicitudActual.ubicacion) {
       cambiosDetectados.push(
-        `ubicacion: "${solicitudActual.ubicacion}" -> "${nuevaUbicacion}"`,
+        `ubicacion: "${normalizarValorDiff(solicitudActual.ubicacion)}" -> "${normalizarValorDiff(nuevaUbicacion)}"`,
       );
     }
     if (nuevoSector !== solicitudActual.sector) {
       cambiosDetectados.push(
-        `sector: "${solicitudActual.sector}" -> "${nuevoSector}"`,
+        `sector: "${normalizarValorDiff(solicitudActual.sector)}" -> "${normalizarValorDiff(nuevoSector)}"`,
       );
     }
     if (nuevoTipoPermiso !== solicitudActual.tipo_permiso) {
       cambiosDetectados.push(
-        `tipo_permiso: "${solicitudActual.tipo_permiso}" -> "${nuevoTipoPermiso}"`,
+        `tipo_permiso: "${normalizarValorDiff(solicitudActual.tipo_permiso)}" -> "${normalizarValorDiff(nuevoTipoPermiso)}"`,
       );
     }
     if (nuevaDescripcion !== solicitudActual.descripcion) {
-      cambiosDetectados.push("descripcion actualizada");
+      cambiosDetectados.push(
+        `descripcion: "${normalizarValorDiff(solicitudActual.descripcion, 220)}" -> "${normalizarValorDiff(nuevaDescripcion, 220)}"`,
+      );
     }
 
     await pool.query(
@@ -574,7 +591,7 @@ const actualizarSolicitud = async (req, res) => {
       detalle:
         cambiosDetectados.length > 0
           ? `Campos modificados: ${cambiosDetectados.join("; ")}.`
-          : "Actualización general de la solicitud sin cambios de estado.",
+          : "Actualización general de la solicitud sin cambios detectados en los campos.",
       ip_origen: req.ip,
     });
 
@@ -1021,7 +1038,6 @@ const actualizarItemChecklist = async (req, res) => {
 
     const solicitud = solicitudes[0];
 
-    // Tanto el evaluador/admin como el solicitante (mientras prepara o subsana su solicitud) pueden marcar requisitos
     if (
       req.usuario.rol === "solicitante" &&
       Number(solicitud.usuario_id) !== Number(req.usuario.id)

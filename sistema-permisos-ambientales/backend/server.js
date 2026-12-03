@@ -13,11 +13,11 @@ const clasificacionRoutes = require("./routes/clasificacionRoutes");
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// 1. Mitigación SecOps (Sprint 6, 7 y 8 - HT-20 / HT-22): Ocultar firma tecnológica y cabeceras HTTP seguras
+// 1. Mitigación SecOps (Sprint 6, 7, 8 y 9 - HT-20 / HT-22): Ocultar firma tecnológica y cabeceras HTTP seguras
 app.disable("x-powered-by");
 app.use(
   helmet({
-    contentSecurityPolicy: false, // Permite fuentes y estilos controlados del frontend
+    contentSecurityPolicy: false, // Permite fuentes, estilos y visor blob: en el frontend
     crossOriginResourcePolicy: { policy: "same-origin" },
   }),
 );
@@ -78,8 +78,7 @@ app.use(express.json({ limit: "2mb" }));
 app.use(express.urlencoded({ extended: true, limit: "2mb" }));
 
 // 5. Archivos estáticos del Frontend
-// Nota SecOps (Sprint 8): Se eliminó la exposición pública de /uploads.
-// Los anexos se sirven exclusivamente mediante GET /api/documentos/:id/descargar con autenticación JWT.
+// Nota SecOps (Sprint 8/9): Los anexos se sirven exclusivamente mediante GET /api/documentos/:id/descargar con JWT.
 app.use(express.static(path.join(__dirname, "..", "frontend")));
 
 // 6. Endpoint de salud para monitoreo y Pipeline CI/CD (Jenkins HE-07)
@@ -87,7 +86,7 @@ app.get("/api/health", (req, res) => {
   res.status(200).json({
     ok: true,
     servicio: "Sistema de Permisos Ambientales - MiAmbiente",
-    version: "2.1.0-Sprint8",
+    version: "2.2.0-Sprint9",
     timestamp: new Date().toISOString(),
   });
 });

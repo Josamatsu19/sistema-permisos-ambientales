@@ -1,6 +1,6 @@
 {
   "name": "sistema-permisos-ambientales-backend",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Sistema Digital de Gestión y Evaluación de Permisos Ambientales - MiAmbiente (Ley 41 de 1998)",
   "main": "server.js",
   "scripts": {

@@ -138,8 +138,8 @@ function calcularDictamenAmbiental(datos) {
 }
 
 /**
- * HU-24 y HU-25 (Endurecido Sprint 8): Registrar información ambiental y obtener clasificación preliminar
- * POST /api/solicitudes/:id/clasificacion  o  POST /api/clasificacion/:id
+ * HU-24 y HU-25 (Enriquecido Sprint 9): Registrar información ambiental y obtener clasificación preliminar
+ * Registra transición categoría/puntaje anterior -> nuevo en historial_solicitudes para Diff Viewer.
  */
 const evaluarClasificacionAmbiental = async (req, res) => {
   try {
@@ -166,7 +166,6 @@ const evaluarClasificacionAmbiental = async (req, res) => {
 
     const solicitud = solicitudes[0];
 
-    // Verificar permisos: el dueño de la solicitud, un evaluador o un admin pueden ejecutar la clasificación
     if (
       req.usuario.rol === "solicitante" &&
       Number(solicitud.usuario_id) !== Number(req.usuario.id)
@@ -206,6 +205,13 @@ const evaluarClasificacionAmbiental = async (req, res) => {
       riesgo_social,
       manejo_residuos_peligrosos,
     });
+
+    const categoriaAnterior = solicitud.categoria_ambiental || "Pendiente";
+    const puntajeAnterior =
+      solicitud.puntaje_impacto !== null &&
+      typeof solicitud.puntaje_impacto !== "undefined"
+        ? `${solicitud.puntaje_impacto} pts`
+        : "Sin evaluar";
 
     // Insertar o actualizar en clasificaciones_ambientales (UPSERT)
     await pool.query(
@@ -250,7 +256,9 @@ const evaluarClasificacionAmbiental = async (req, res) => {
       [resultado.categoria_resultante, resultado.puntaje_total, solicitudId],
     );
 
-    // Registrar en el historial de auditoría con IP de origen (Sprint 6/8: HT-16)
+    // Registrar diff estructurado en historial_solicitudes (Sprint 6/8/9)
+    const detalleDiff = `Campos modificados: categoria_ambiental: "${categoriaAnterior}" -> "${resultado.categoria_resultante}"; puntaje_impacto: "${puntajeAnterior}" -> "${resultado.puntaje_total} pts".`;
+
     await pool.query(
       `INSERT INTO historial_solicitudes
         (solicitud_id, usuario_id, accion, estado_anterior, estado_nuevo, detalle, ip_origen)
@@ -261,7 +269,7 @@ const evaluarClasificacionAmbiental = async (req, res) => {
         "Clasificación Ambiental Preliminar",
         solicitud.estado,
         solicitud.estado,
-        `Se calculó la clasificación preliminar: ${resultado.categoria_resultante} (${resultado.puntaje_total} pts).`,
+        detalleDiff,
         req.ip || null,
       ],
     );

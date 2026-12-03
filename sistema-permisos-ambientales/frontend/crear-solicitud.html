@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Nueva Solicitud Ambiental | MiAmbiente</title>
+    <title>Asistente de Solicitud Ambiental | MiAmbiente</title>
     <script src="js/theme-init.js"></script>
     <link rel="stylesheet" href="css/styles.css" />
   </head>
@@ -27,7 +27,7 @@
             <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"></path>
           </svg>
         </span>
-        <span>MiAmbiente | Nueva Solicitud</span>
+        <span>MiAmbiente | Asistente de Solicitud</span>
       </a>
 
       <div class="navbar-user">
@@ -48,206 +48,273 @@
     <main class="container">
       <div id="alertaCrear" class="alert" role="alert" aria-live="polite"></div>
 
-      <form id="formCrearSolicitud" novalidate>
-        <!-- Datos Generales del Proyecto (Sprint 2: HU-05) -->
-        <section class="card" data-reveal>
-          <div class="card-header">
-            <div>
-              <h2>1. Información General del Proyecto (HU-05)</h2>
-              <p class="card-subtitle">
-                Registre los datos base del proyecto para apertura del
-                expediente electrónico
-              </p>
-            </div>
-            <span class="badge estado-Enviada">Paso 1 de 2</span>
-          </div>
+      <!-- Stepper Interactivo de 4 Pasos (Sprint 9) -->
+      <nav
+        class="wizard-stepper"
+        aria-label="Pasos del asistente de solicitud ambiental"
+        data-reveal
+      >
+        <button
+          type="button"
+          class="wizard-step-btn is-active"
+          data-wizard-step="1"
+          aria-current="step"
+        >
+          <span class="wizard-step-num">1</span>
+          <span class="wizard-step-meta">
+            <span class="wizard-step-kicker">Paso 1</span>
+            <span class="wizard-step-title">Datos Generales</span>
+          </span>
+        </button>
 
-          <div class="grid-2">
-            <div class="form-group">
-              <label for="nombre_proyecto">Nombre del Proyecto *</label>
-              <input
-                type="text"
-                id="nombre_proyecto"
-                name="nombre_proyecto"
+        <button type="button" class="wizard-step-btn" data-wizard-step="2">
+          <span class="wizard-step-num">2</span>
+          <span class="wizard-step-meta">
+            <span class="wizard-step-kicker">Paso 2</span>
+            <span class="wizard-step-title">Territorio y Entorno</span>
+          </span>
+        </button>
+
+        <button type="button" class="wizard-step-btn" data-wizard-step="3">
+          <span class="wizard-step-num">3</span>
+          <span class="wizard-step-meta">
+            <span class="wizard-step-kicker">Paso 3</span>
+            <span class="wizard-step-title">Emisiones y Riesgos</span>
+          </span>
+        </button>
+
+        <button type="button" class="wizard-step-btn" data-wizard-step="4">
+          <span class="wizard-step-num">4</span>
+          <span class="wizard-step-meta">
+            <span class="wizard-step-kicker">Paso 4</span>
+            <span class="wizard-step-title">Resumen y Registro</span>
+          </span>
+        </button>
+      </nav>
+
+      <!-- Layout Principal: Wizard a la izquierda + Live Impact Meter fijo a la derecha -->
+      <div class="wizard-layout">
+        <form id="formCrearSolicitud" class="card" data-reveal novalidate>
+          <!-- PASO 1: Información General del Proyecto (HU-05) -->
+          <section
+            id="wizardPane1"
+            class="wizard-pane is-active"
+            data-pane="1"
+            aria-labelledby="tituloPaso1"
+          >
+            <div class="card-header">
+              <div>
+                <h2 id="tituloPaso1">
+                  1. Información General del Proyecto (HU-05)
+                </h2>
+                <p class="card-subtitle">
+                  Complete los datos identificativos para apertura del
+                  expediente digital ante MiAmbiente
+                </p>
+              </div>
+              <span class="badge estado-Enviada">Paso 1 de 4</span>
+            </div>
+
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="nombre_proyecto">Nombre del Proyecto *</label>
+                <input
+                  type="text"
+                  id="nombre_proyecto"
+                  name="nombre_proyecto"
+                  class="form-control"
+                  placeholder="Ej. Parque Solar Fotovoltaico Coclé"
+                  required
+                />
+              </div>
+
+              <div class="form-group">
+                <label for="sector">Sector Productivo *</label>
+                <select id="sector" name="sector" class="form-control" required>
+                  <option value="Energía e Hidrocarburos">
+                    Energía e Hidrocarburos
+                  </option>
+                  <option value="Infraestructura y Construcción">
+                    Infraestructura y Construcción
+                  </option>
+                  <option value="Agroindustria y Forestal">
+                    Agroindustria y Forestal
+                  </option>
+                  <option value="Minería y Extracción">
+                    Minería y Extracción
+                  </option>
+                  <option value="Turismo y Desarrollo Costero">
+                    Turismo y Desarrollo Costero
+                  </option>
+                  <option value="Saneamiento y Gestión de Residuos">
+                    Saneamiento y Gestión de Residuos
+                  </option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="ubicacion"
+                  >Ubicación Geográfica (Provincia, Distrito, Corregimiento)
+                  *</label
+                >
+                <input
+                  type="text"
+                  id="ubicacion"
+                  name="ubicacion"
+                  class="form-control"
+                  placeholder="Ej. Coclé, Penonomé, Río Grande"
+                  required
+                />
+              </div>
+
+              <div class="form-group">
+                <label for="tipo_permiso">Tipo de Trámite Ambiental *</label>
+                <select
+                  id="tipo_permiso"
+                  name="tipo_permiso"
+                  class="form-control"
+                >
+                  <option value="Estudio de Impacto Ambiental (EsIA)">
+                    Estudio de Impacto Ambiental (EsIA)
+                  </option>
+                  <option value="Permiso de Tala y Desmonte">
+                    Permiso de Tala y Desmonte
+                  </option>
+                  <option value="Concesión de Uso de Agua">
+                    Concesión de Uso de Agua
+                  </option>
+                  <option value="Permiso de Descarga de Efluentes">
+                    Permiso de Descarga de Efluentes
+                  </option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 0">
+              <label for="descripcion"
+                >Descripción Técnica del Proyecto y Fases de Ejecución *</label
+              >
+              <textarea
+                id="descripcion"
+                name="descripcion"
+                rows="4"
                 class="form-control"
-                placeholder="Ej. Parque Solar Fotovoltaico Coclé"
+                placeholder="Describa las obras, alcance, insumos y medidas preliminares..."
                 required
-              />
+              ></textarea>
+            </div>
+          </section>
+
+          <!-- PASO 2: Territorio, Recursos Hídricos, Forestales y SINAP -->
+          <section
+            id="wizardPane2"
+            class="wizard-pane"
+            data-pane="2"
+            aria-labelledby="tituloPaso2"
+          >
+            <div class="card-header">
+              <div>
+                <h2 id="tituloPaso2">
+                  2. Huella Territorial y Ecosistemas (HU-24)
+                </h2>
+                <p class="card-subtitle">
+                  Ajuste los parámetros y observe cómo el Live Impact Meter
+                  recalcula el puntaje en vivo
+                </p>
+              </div>
+              <span class="badge estado-Enviada">Paso 2 de 4</span>
             </div>
 
-            <div class="form-group">
-              <label for="sector">Sector Productivo *</label>
-              <select id="sector" name="sector" class="form-control" required>
-                <option value="Energía e Hidrocarburos">
-                  Energía e Hidrocarburos
-                </option>
-                <option value="Infraestructura y Construcción">
-                  Infraestructura y Construcción
-                </option>
-                <option value="Agroindustria y Forestal">
-                  Agroindustria y Forestal
-                </option>
-                <option value="Minería y Extracción">
-                  Minería y Extracción
-                </option>
-                <option value="Turismo y Desarrollo Costero">
-                  Turismo y Desarrollo Costero
-                </option>
-                <option value="Saneamiento y Gestión de Residuos">
-                  Saneamiento y Gestión de Residuos
-                </option>
-              </select>
-            </div>
-          </div>
-
-          <div class="grid-2">
-            <div class="form-group">
-              <label for="ubicacion"
-                >Ubicación Geográfica (Provincia, Distrito, Corregimiento)
-                *</label
-              >
-              <input
-                type="text"
-                id="ubicacion"
-                name="ubicacion"
-                class="form-control"
-                placeholder="Ej. Coclé, Penonomé, Río Grande"
-                required
-              />
+            <div class="panel-soft">
+              <div class="form-group" style="margin-bottom: 0">
+                <label for="extension_hectareas"
+                  >Área de Intervención (Hectáreas) *</label
+                >
+                <div class="hectareas-control">
+                  <div>
+                    <input
+                      type="range"
+                      id="extension_hectareas_slider"
+                      class="range-slider"
+                      min="0"
+                      max="100"
+                      step="0.5"
+                      value="4.5"
+                      aria-label="Deslizador de área de intervención en hectáreas"
+                    />
+                    <div class="range-ticks" aria-hidden="true">
+                      <span>0 ha (+3)</span>
+                      <span>2 ha (+8)</span>
+                      <span>10 ha (+15)</span>
+                      <span>&gt;50 ha (+25)</span>
+                      <span>100+ ha</span>
+                    </div>
+                  </div>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    id="extension_hectareas"
+                    name="extension_hectareas"
+                    class="form-control"
+                    value="4.5"
+                    required
+                  />
+                </div>
+              </div>
             </div>
 
-            <div class="form-group">
-              <label for="tipo_permiso">Tipo de Trámite Ambiental *</label>
-              <select
-                id="tipo_permiso"
-                name="tipo_permiso"
-                class="form-control"
-              >
-                <option value="Estudio de Impacto Ambiental (EsIA)">
-                  Estudio de Impacto Ambiental (EsIA)
-                </option>
-                <option value="Permiso de Tala y Desmonte">
-                  Permiso de Tala y Desmonte
-                </option>
-                <option value="Concesión de Uso de Agua">
-                  Concesión de Uso de Agua
-                </option>
-                <option value="Permiso de Descarga de Efluentes">
-                  Permiso de Descarga de Efluentes
-                </option>
-              </select>
-            </div>
-          </div>
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="afectacion_hidrica"
+                  >Afectación a Cuerpos Hídricos</label
+                >
+                <select
+                  id="afectacion_hidrica"
+                  name="afectacion_hidrica"
+                  class="form-control"
+                >
+                  <option value="ninguna">Ninguna (+0 pts)</option>
+                  <option value="baja">
+                    Baja — Cruces menores / sin desvío (+5 pts)
+                  </option>
+                  <option value="media">
+                    Media — Captación o descarga tratada (+15 pts)
+                  </option>
+                  <option value="alta">
+                    Alta — Desvío de cauce / humedales (+25 pts)
+                  </option>
+                </select>
+              </div>
 
-          <div class="form-group" style="margin-bottom: 0">
-            <label for="descripcion"
-              >Descripción Técnica del Proyecto y Fases de Ejecución *</label
-            >
-            <textarea
-              id="descripcion"
-              name="descripcion"
-              rows="4"
-              class="form-control"
-              placeholder="Describa las obras, alcance, insumos y medidas preliminares..."
-              required
-            ></textarea>
-          </div>
-        </section>
-
-        <!-- Cuestionario de Clasificación Ambiental Preliminar (Sprint 7: HU-24, HU-25) -->
-        <section class="card" data-reveal>
-          <div class="card-header">
-            <div>
-              <h2>
-                2. Matriz de Clasificación Ambiental Preliminar (Sprint 7: HU-24
-                y HU-25)
-              </h2>
-              <p class="card-subtitle">
-                Cálculo automático de Categoría I, II o III según Ley 41 de 1998
-                y Decreto Ejecutivo 123
-              </p>
-            </div>
-            <button
-              type="button"
-              id="btnSimularClasificacion"
-              class="btn btn-secondary btn-sm"
-            >
-              Simular Categoría Ahora
-            </button>
-          </div>
-
-          <div class="grid-3">
-            <div class="form-group">
-              <label for="extension_hectareas"
-                >Área de Intervención (Hectáreas)</label
-              >
-              <input
-                type="number"
-                step="0.1"
-                min="0"
-                id="extension_hectareas"
-                name="extension_hectareas"
-                class="form-control"
-                value="4.5"
-                required
-              />
+              <div class="form-group">
+                <label for="afectacion_forestal"
+                  >Afectación Forestal y Biodiversidad</label
+                >
+                <select
+                  id="afectacion_forestal"
+                  name="afectacion_forestal"
+                  class="form-control"
+                >
+                  <option value="ninguna">
+                    Ninguna — Área ya intervenida (+0 pts)
+                  </option>
+                  <option value="baja">
+                    Baja — Rastrojo / vegetación secundaria (+5 pts)
+                  </option>
+                  <option value="media">
+                    Media — Bosque secundario maduro (+15 pts)
+                  </option>
+                  <option value="alta">
+                    Alta — Bosque primario / especies protegidas (+20 pts)
+                  </option>
+                </select>
+              </div>
             </div>
 
-            <div class="form-group">
-              <label for="afectacion_hidrica"
-                >Afectación a Cuerpos Hídricos</label
-              >
-              <select
-                id="afectacion_hidrica"
-                name="afectacion_hidrica"
-                class="form-control"
-              >
-                <option value="ninguna">Ninguna</option>
-                <option value="baja">Baja (Cruces menores / sin desvío)</option>
-                <option value="media">
-                  Media (Captación o descarga tratada)
-                </option>
-                <option value="alta">Alta (Desvío de cauce / humedales)</option>
-              </select>
-            </div>
-
-            <div class="form-group">
-              <label for="afectacion_forestal"
-                >Afectación Forestal y Biodiversidad</label
-              >
-              <select
-                id="afectacion_forestal"
-                name="afectacion_forestal"
-                class="form-control"
-              >
-                <option value="ninguna">Ninguna (Área ya intervenida)</option>
-                <option value="baja">
-                  Baja (Rastrojo / vegetación secundaria)
-                </option>
-                <option value="media">Media (Bosque secundario maduro)</option>
-                <option value="alta">
-                  Alta (Bosque primario / especies protegidas)
-                </option>
-              </select>
-            </div>
-
-            <div class="form-group">
-              <label for="nivel_emisiones"
-                >Nivel de Emisiones, Ruido y Efluentes</label
-              >
-              <select
-                id="nivel_emisiones"
-                name="nivel_emisiones"
-                class="form-control"
-              >
-                <option value="ninguno">Ninguno</option>
-                <option value="bajo">Bajo</option>
-                <option value="medio">Medio</option>
-                <option value="alto">Alto</option>
-              </select>
-            </div>
-
-            <div class="form-group">
+            <div class="form-group" style="margin-bottom: 0">
               <label for="cercania_areas_protegidas"
                 >Proximidad a Áreas Protegidas (SINAP)</label
               >
@@ -256,106 +323,275 @@
                 name="cercania_areas_protegidas"
                 class="form-control"
               >
-                <option value="mayor_5km">Mayor a 5 km de distancia</option>
+                <option value="mayor_5km">
+                  Mayor a 5 km de distancia (+0 pts)
+                </option>
                 <option value="entre_1_5km">
-                  Entre 1 km y 5 km (Zona de amortiguamiento)
+                  Entre 1 km y 5 km — Zona de amortiguamiento (+10 pts)
                 </option>
-                <option value="menor_1km">Menor a 1 km de distancia</option>
+                <option value="menor_1km">
+                  Menor a 1 km de distancia (+20 pts)
+                </option>
                 <option value="dentro_area">
-                  Dentro de Área Protegida / Reserva
+                  Dentro de Área Protegida / Reserva — Corte directo Cat. III
+                  (+35 pts)
                 </option>
               </select>
             </div>
+          </section>
 
-            <div class="form-group">
-              <label for="riesgo_social"
-                >Riesgo Socioambiental / Comunidades</label
-              >
-              <select
-                id="riesgo_social"
-                name="riesgo_social"
-                class="form-control"
-              >
-                <option value="bajo">
-                  Bajo (Sin reasentamiento ni afectación)
-                </option>
-                <option value="medio">
-                  Medio (Molestias temporales controlables)
-                </option>
-                <option value="alto">
-                  Alto (Reasentamiento o impacto directo)
-                </option>
-              </select>
-            </div>
-          </div>
-
-          <div class="form-group" style="margin-top: 0.4rem; margin-bottom: 0">
-            <label class="inline-check" for="manejo_residuos_peligrosos">
-              <input
-                type="checkbox"
-                id="manejo_residuos_peligrosos"
-                name="manejo_residuos_peligrosos"
-              />
-              <span>
-                El proyecto involucra manejo, transporte o disposición de
-                residuos/sustancias peligrosas
-              </span>
-            </label>
-          </div>
-
-          <!-- Resultado Preliminar Tematizable -->
-          <div
-            id="cajaResultadoSimulacion"
-            class="dictamen-box"
-            style="display: none"
-            aria-live="polite"
+          <!-- PASO 3: Emisiones, Riesgo Socioambiental y Residuos Peligrosos -->
+          <section
+            id="wizardPane3"
+            class="wizard-pane"
+            data-pane="3"
+            aria-labelledby="tituloPaso3"
           >
-            <div class="toolbar-actions" style="justify-content: space-between">
-              <div class="toolbar-actions">
-                <strong>Dictamen Preliminar Estimado:</strong>
-                <span id="simCategoriaBadge" class="badge cat-Pendiente"></span>
+            <div class="card-header">
+              <div>
+                <h2 id="tituloPaso3">
+                  3. Emisiones, Riesgo Social y Sustancias (HU-24 / HU-25)
+                </h2>
+                <p class="card-subtitle">
+                  Evalúe efluentes, interacción comunitaria y manejo de residuos
+                  especiales
+                </p>
               </div>
-              <strong id="simPuntajeTexto"></strong>
+              <span class="badge estado-Enviada">Paso 3 de 4</span>
             </div>
+
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="nivel_emisiones"
+                  >Nivel de Emisiones, Ruido y Efluentes</label
+                >
+                <select
+                  id="nivel_emisiones"
+                  name="nivel_emisiones"
+                  class="form-control"
+                >
+                  <option value="ninguno">Ninguno (+0 pts)</option>
+                  <option value="bajo">Bajo (+4 pts)</option>
+                  <option value="medio">Medio (+10 pts)</option>
+                  <option value="alto">Alto (+15 pts)</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="riesgo_social"
+                  >Riesgo Socioambiental / Comunidades</label
+                >
+                <select
+                  id="riesgo_social"
+                  name="riesgo_social"
+                  class="form-control"
+                >
+                  <option value="bajo">
+                    Bajo — Sin reasentamiento ni afectación (+2 pts)
+                  </option>
+                  <option value="medio">
+                    Medio — Molestias temporales controlables (+8 pts)
+                  </option>
+                  <option value="alto">
+                    Alto — Reasentamiento o impacto directo (+15 pts)
+                  </option>
+                </select>
+              </div>
+            </div>
+
+            <div class="panel-soft" style="margin-bottom: 0">
+              <h4>Manejo de Residuos o Sustancias Peligrosas</h4>
+              <label class="inline-check" for="manejo_residuos_peligrosos">
+                <input
+                  type="checkbox"
+                  id="manejo_residuos_peligrosos"
+                  name="manejo_residuos_peligrosos"
+                />
+                <span>
+                  El proyecto involucra manejo, transporte, almacenamiento o
+                  disposición de residuos o sustancias peligrosas (+15 pts)
+                </span>
+              </label>
+            </div>
+          </section>
+
+          <!-- PASO 4: Resumen Ejecutivo, Verificación con Servidor y Registro -->
+          <section
+            id="wizardPane4"
+            class="wizard-pane"
+            data-pane="4"
+            aria-labelledby="tituloPaso4"
+          >
+            <div class="card-header">
+              <div>
+                <h2 id="tituloPaso4">
+                  4. Resumen Ejecutivo y Dictamen Preliminar (HU-25)
+                </h2>
+                <p class="card-subtitle">
+                  Revise los datos consolidados y el dictamen validado por el
+                  motor normativo antes de radicar
+                </p>
+              </div>
+              <span class="badge estado-Aprobada">Paso 4 de 4</span>
+            </div>
+
+            <div id="wizardSummaryGrid" class="wizard-summary-grid"></div>
 
             <div
-              class="progress-wrap"
-              style="margin-top: 0.7rem"
-              aria-hidden="true"
+              id="cajaVerificacionServidor"
+              class="dictamen-box"
+              aria-live="polite"
             >
               <div
-                id="simBarraProgreso"
-                class="progress-bar"
-                style="width: 0%"
-              ></div>
+                class="toolbar-actions"
+                style="justify-content: space-between"
+              >
+                <div class="toolbar-actions">
+                  <strong>Dictamen Oficial Preliminar:</strong>
+                  <span id="simCategoriaBadge" class="badge cat-Pendiente"
+                    >Calculando...</span
+                  >
+                </div>
+                <div class="toolbar-actions">
+                  <span id="badgeEstadoServidor" class="badge estado-Borrador"
+                    >Verificando con servidor...</span
+                  >
+                  <button
+                    type="button"
+                    id="btnReverificarServidor"
+                    class="btn btn-secondary btn-sm"
+                  >
+                    Re-verificar
+                  </button>
+                </div>
+              </div>
+
+              <div
+                class="progress-wrap"
+                style="margin-top: 0.7rem"
+                aria-hidden="true"
+              >
+                <div
+                  id="simBarraProgreso"
+                  class="progress-bar"
+                  style="width: 0%"
+                ></div>
+              </div>
+
+              <p style="margin-top: 0.6rem">
+                <strong id="simPuntajeTexto">Puntaje de Impacto: 0 pts</strong>
+              </p>
+              <p id="simJustificacionTexto"></p>
+            </div>
+          </section>
+
+          <!-- Navegación Inferior del Wizard -->
+          <div class="wizard-nav">
+            <div class="toolbar-actions">
+              <a href="dashboard.html" class="btn btn-secondary">Cancelar</a>
+              <button
+                type="button"
+                id="btnWizardPrev"
+                class="btn btn-secondary"
+                style="display: none"
+              >
+                ← Paso Anterior
+              </button>
             </div>
 
-            <p id="simJustificacionTexto"></p>
-            <p
-              id="simEstadoDesactualizado"
-              class="table-subtext"
-              style="display: none; margin-top: 0.5rem"
-            >
-              Los parámetros ambientales cambiaron tras la última simulación.
-              Pulse «Simular Categoría Ahora» para actualizar la estimación.
-            </p>
+            <div class="toolbar-actions">
+              <button type="button" id="btnWizardNext" class="btn btn-primary">
+                Siguiente Paso →
+              </button>
+              <button
+                type="submit"
+                id="btnGuardarSolicitud"
+                class="btn btn-primary"
+                style="display: none"
+              >
+                Registrar Solicitud y Clasificación Ambiental
+              </button>
+            </div>
           </div>
-        </section>
+        </form>
 
-        <div class="form-actions-end" data-reveal>
-          <a href="dashboard.html" class="btn btn-secondary">Cancelar</a>
-          <button
-            type="submit"
-            id="btnGuardarSolicitud"
-            class="btn btn-primary"
+        <!-- PANEL LATERAL: LIVE IMPACT METER SVG (SPRINT 9) -->
+        <aside
+          id="liveImpactMeterCard"
+          class="card impact-meter-card is-cat-1"
+          aria-label="Medidor de impacto ambiental en tiempo real"
+          data-reveal
+        >
+          <div class="card-header">
+            <div>
+              <h3>Live Impact Meter</h3>
+              <p class="card-subtitle">Decreto Ejecutivo 123 • Tiempo Real</p>
+            </div>
+            <span class="badge estado-Enviada">En Vivo</span>
+          </div>
+
+          <div class="impact-gauge-wrap">
+            <svg
+              class="impact-gauge-svg"
+              viewBox="0 0 240 135"
+              role="img"
+              aria-label="Indicador semicircular de puntaje ambiental"
+            >
+              <path
+                class="impact-gauge-track"
+                d="M 28 120 A 92 92 0 0 1 212 120"
+              ></path>
+              <path
+                id="meterGaugeArc"
+                class="impact-gauge-arc"
+                d="M 28 120 A 92 92 0 0 1 212 120"
+              ></path>
+            </svg>
+
+            <div class="impact-gauge-center">
+              <span id="meterScoreValue" class="impact-score-value">0</span>
+              <span class="impact-score-unit">pts impacto</span>
+            </div>
+
+            <div class="impact-scale-legend" aria-hidden="true">
+              <span>0 (Cat I)</span>
+              <span>30 (Cat II)</span>
+              <span>65+ (Cat III)</span>
+            </div>
+          </div>
+
+          <div
+            class="toolbar-actions"
+            style="justify-content: center; margin-bottom: 0.65rem"
           >
-            Registrar Solicitud y Clasificación Ambiental
-          </button>
-        </div>
-      </form>
+            <span id="meterCategoryBadge" class="badge cat-I">Categoría I</span>
+          </div>
+
+          <p
+            id="meterSummaryText"
+            class="card-subtitle"
+            style="text-align: center"
+          ></p>
+
+          <div
+            id="meterCriticalAlert"
+            class="impact-critical-alert"
+            style="display: none"
+            role="alert"
+          ></div>
+
+          <hr class="divider-soft" />
+
+          <strong style="font-size: 0.84rem; color: var(--primary)"
+            >Ponderación de 7 Vectores</strong
+          >
+          <div id="meterFactorsList" class="impact-factors-list"></div>
+        </aside>
+      </div>
     </main>
 
     <script src="js/ui.js"></script>
+    <script src="js/impact-meter.js"></script>
     <script src="js/crear-solicitud.js"></script>
   </body>
 </html>

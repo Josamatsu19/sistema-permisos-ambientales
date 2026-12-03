@@ -1,0 +1,576 @@
+/**
+ * Sprint 9 - Timeline Cinematográfica y Comparador Visual de Cambios (Diff Viewer)
+ * Espacio de nombres global: window.MiAmbienteDiffViewer
+ * Transforma la bitácora de historial_solicitudes en una línea de tiempo filtrable
+ * con diffs visuales a nivel de campo y palabra (LCS) 100% escapados contra XSS.
+ */
+(function (global) {
+  "use strict";
+
+  const MAX_LCS_TOKENS = 140;
+
+  const ETIQUETAS_CAMPOS = {
+    nombre_proyecto: "Nombre del Proyecto",
+    ubicacion: "Ubicación Geográfica",
+    sector: "Sector Productivo",
+    tipo_permiso: "Tipo de Permiso",
+    descripcion: "Descripción Técnica",
+    categoria_ambiental: "Categoría Ambiental",
+    puntaje_impacto: "Puntaje de Impacto",
+    estado: "Estado del Expediente",
+  };
+
+  const DEFINICION_FILTROS = [
+    { key: "todos", label: "Todos" },
+    { key: "con_diff", label: "Con Diff" },
+    { key: "estado", label: "Estados" },
+    { key: "edicion", label: "Ediciones" },
+    { key: "documento", label: "Documentos" },
+    { key: "checklist", label: "Checklist" },
+    { key: "clasificacion", label: "Clasificación" },
+    { key: "observacion", label: "Observaciones" },
+  ];
+
+  // Estado por contenedor de lista para conservar el filtro activo en refrescos
+  const mountRegistry = new WeakMap();
+
+  function getUI() {
+    return global.MiAmbienteUI;
+  }
+
+  function esc(value) {
+    const UI = getUI();
+    if (UI && typeof UI.escapeHtml === "function") {
+      return UI.escapeHtml(value);
+    }
+    return String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function normalizarTexto(texto) {
+    return String(texto || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+  }
+
+  /* =========================================================================
+   * 1. CLASIFICADOR SEMÁNTICO DE EVENTOS DE AUDITORÍA
+   * ========================================================================= */
+  function clasificarEvento(entry) {
+    const accion = normalizarTexto(entry && entry.accion);
+
+    if (accion.includes("creacion")) {
+      return {
+        categoria: "creacion",
+        etiqueta: "Creación",
+        cssClass: "timeline-event--creacion",
+      };
+    }
+
+    if (accion.includes("cambio de estado")) {
+      return {
+        categoria: "estado",
+        etiqueta: "Estado",
+        cssClass: "timeline-event--estado",
+      };
+    }
+
+    if (accion.includes("edicion")) {
+      return {
+        categoria: "edicion",
+        etiqueta: "Edición",
+        cssClass: "timeline-event--edicion",
+      };
+    }
+
+    if (accion.includes("documento")) {
+      return {
+        categoria: "documento",
+        etiqueta: "Documento",
+        cssClass: "timeline-event--documento",
+      };
+    }
+
+    if (accion.includes("checklist")) {
+      return {
+        categoria: "checklist",
+        etiqueta: "Checklist",
+        cssClass: "timeline-event--checklist",
+      };
+    }
+
+    if (accion.includes("clasificacion")) {
+      return {
+        categoria: "clasificacion",
+        etiqueta: "Clasificación",
+        cssClass: "timeline-event--clasificacion",
+      };
+    }
+
+    if (
+      accion.includes("observacion") ||
+      accion.includes("requerimiento") ||
+      accion.includes("subsanacion") ||
+      accion.includes("dictamen")
+    ) {
+      return {
+        categoria: "observacion",
+        etiqueta: "Observación",
+        cssClass: "timeline-event--observacion",
+      };
+    }
+
+    return {
+      categoria: "estado",
+      etiqueta: "Evento",
+      cssClass: "timeline-event--estado",
+    };
+  }
+
+  /* =========================================================================
+   * 2. EXTRACTOR DE DIFFS ESTRUCTURADOS (SPRINT 9 + RETROCOMPATIBILIDAD 6-8)
+   * ========================================================================= */
+  function extraerDiffs(entry) {
+    if (!entry) return [];
+
+    const diffs = [];
+    const detalle = String(entry.detalle || "");
+    const estadoAnt = entry.estado_anterior
+      ? String(entry.estado_anterior)
+      : null;
+    const estadoNuevo = entry.estado_nuevo ? String(entry.estado_nuevo) : null;
+
+    // A) Cambio real de estado del expediente
+    if (estadoAnt && estadoNuevo && estadoAnt !== estadoNuevo) {
+      diffs.push({
+        campo: ETIQUETAS_CAMPOS.estado,
+        anterior: estadoAnt,
+        nuevo: estadoNuevo,
+      });
+    } else if (
+      !estadoAnt &&
+      estadoNuevo &&
+      normalizarTexto(entry.accion).includes("creacion")
+    ) {
+      diffs.push({
+        campo: "Apertura de Expediente",
+        anterior: "Sin registrar",
+        nuevo: estadoNuevo,
+      });
+    }
+
+    // B) Formato estructurado Sprint 6/9: campo: "valorAnterior" -> "valorNuevo"
+    const regexCampos = /([a-zA-Z0-9_]+)\s*:\s*"([^"]*)"\s*->\s*"([^"]*)"/g;
+    let match = regexCampos.exec(detalle);
+    while (match !== null) {
+      const clave = match[1];
+      const anterior = match[2];
+      const nuevo = match[3];
+      diffs.push({
+        campo: ETIQUETAS_CAMPOS[clave] || clave,
+        anterior: anterior || "(vacío)",
+        nuevo: nuevo || "(vacío)",
+      });
+      match = regexCampos.exec(detalle);
+    }
+
+    // C) Cambio de requisito de Checklist: Requisito REQ-01 (...) marcado como CUMPLIDO/PENDIENTE
+    const matchChecklist = detalle.match(
+      /Requisito\s+([A-Z0-9-]+)\s*\(([^)]+)\)\s+marcado\s+como\s+(CUMPLIDO|PENDIENTE)/i,
+    );
+    if (matchChecklist) {
+      const codigo = matchChecklist[1];
+      const nombreReq = matchChecklist[2];
+      const estadoFinal = matchChecklist[3].toUpperCase();
+      const estadoPrevio =
+        estadoFinal === "CUMPLIDO" ? "PENDIENTE" : "CUMPLIDO";
+      diffs.push({
+        campo: `[${codigo}] ${nombreReq}`,
+        anterior: estadoPrevio,
+        nuevo: estadoFinal,
+      });
+    }
+
+    // D) Cambio de estado en Observación: Observación #X marcada como RESUELTA/PENDIENTE
+    const matchObs = detalle.match(
+      /Observaci[oó]n\s+#(\d+)\s+marcada\s+como\s+(RESUELTA|PENDIENTE)/i,
+    );
+    if (matchObs) {
+      const obsNum = matchObs[1];
+      const estadoFinal = matchObs[2].toUpperCase();
+      const estadoPrevio =
+        estadoFinal === "RESUELTA" ? "PENDIENTE" : "RESUELTA";
+      diffs.push({
+        campo: `Observación #${obsNum}`,
+        anterior: estadoPrevio,
+        nuevo: estadoFinal,
+      });
+    }
+
+    // E) Retrocompatibilidad Sprint 7: clasificación preliminar sin formato estructurado previo
+    if (
+      diffs.length === 0 &&
+      normalizarTexto(entry.accion).includes("clasificacion")
+    ) {
+      const matchClasLegacy = detalle.match(
+        /:\s*(Categor[ií]a\s+I{1,3})\s*\((\d+\s*pts)\)/i,
+      );
+      if (matchClasLegacy) {
+        diffs.push({
+          campo: "Clasificación Ambiental",
+          anterior: "Evaluación previa / Pendiente",
+          nuevo: `${matchClasLegacy[1]} (${matchClasLegacy[2]})`,
+        });
+      }
+    }
+
+    // F) Retrocompatibilidad Sprint 6: "descripcion actualizada" sin texto anterior/nuevo
+    if (
+      /descripcion actualizada/i.test(detalle) &&
+      !diffs.some((d) => d.campo === ETIQUETAS_CAMPOS.descripcion)
+    ) {
+      diffs.push({
+        campo: ETIQUETAS_CAMPOS.descripcion,
+        anterior: "Versión anterior registrada",
+        nuevo: "Descripción técnica actualizada",
+      });
+    }
+
+    return diffs;
+  }
+
+  /* =========================================================================
+   * 3. ALGORITMO WORD-DIFF (LCS) CON ESCAPE ANTI-XSS
+   * ========================================================================= */
+  function computeWordDiff(oldText, newText) {
+    const aStr = String(oldText ?? "");
+    const bStr = String(newText ?? "");
+
+    if (aStr === bStr) {
+      const safe = esc(aStr);
+      return { oldHtml: safe, newHtml: safe };
+    }
+
+    const aTokens = aStr.split(/(\s+)/).filter((t) => t.length > 0);
+    const bTokens = bStr.split(/(\s+)/).filter((t) => t.length > 0);
+
+    // Salvaguarda de complejidad para textos extensos
+    if (aTokens.length > MAX_LCS_TOKENS || bTokens.length > MAX_LCS_TOKENS) {
+      return {
+        oldHtml: `<span class="diff-del">${esc(aStr)}</span>`,
+        newHtml: `<span class="diff-add">${esc(bStr)}</span>`,
+      };
+    }
+
+    const n = aTokens.length;
+    const m = bTokens.length;
+    const dp = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+
+    for (let i = n - 1; i >= 0; i -= 1) {
+      for (let j = m - 1; j >= 0; j -= 1) {
+        if (aTokens[i] === bTokens[j]) {
+          dp[i][j] = dp[i + 1][j + 1] + 1;
+        } else {
+          dp[i][j] = dp[i + 1][j] >= dp[i][j + 1] ? dp[i + 1][j] : dp[i][j + 1];
+        }
+      }
+    }
+
+    const oldParts = [];
+    const newParts = [];
+    let i = 0;
+    let j = 0;
+
+    while (i < n && j < m) {
+      if (aTokens[i] === bTokens[j]) {
+        const safeEq = esc(aTokens[i]);
+        oldParts.push(safeEq);
+        newParts.push(safeEq);
+        i += 1;
+        j += 1;
+      } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+        const tok = aTokens[i];
+        oldParts.push(
+          /^\s+$/.test(tok)
+            ? esc(tok)
+            : `<span class="diff-del">${esc(tok)}</span>`,
+        );
+        i += 1;
+      } else {
+        const tok = bTokens[j];
+        newParts.push(
+          /^\s+$/.test(tok)
+            ? esc(tok)
+            : `<span class="diff-add">${esc(tok)}</span>`,
+        );
+        j += 1;
+      }
+    }
+
+    while (i < n) {
+      const tok = aTokens[i];
+      oldParts.push(
+        /^\s+$/.test(tok)
+          ? esc(tok)
+          : `<span class="diff-del">${esc(tok)}</span>`,
+      );
+      i += 1;
+    }
+
+    while (j < m) {
+      const tok = bTokens[j];
+      newParts.push(
+        /^\s+$/.test(tok)
+          ? esc(tok)
+          : `<span class="diff-add">${esc(tok)}</span>`,
+      );
+      j += 1;
+    }
+
+    return {
+      oldHtml: oldParts.join(""),
+      newHtml: newParts.join(""),
+    };
+  }
+
+  function renderDiffCard(diffs) {
+    if (!Array.isArray(diffs) || diffs.length === 0) return "";
+
+    const rowsHtml = diffs
+      .map((diff) => {
+        const compared = computeWordDiff(diff.anterior, diff.nuevo);
+        return `
+          <div class="diff-row">
+            <span class="diff-field-name">${esc(diff.campo)}</span>
+            <div class="diff-grid">
+              <div class="diff-col diff-col--old">
+                <span class="diff-col-label">− Anterior</span>
+                <div>${compared.oldHtml}</div>
+              </div>
+              <div class="diff-col diff-col--new">
+                <span class="diff-col-label">+ Nuevo</span>
+                <div>${compared.newHtml}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    return `
+      <div class="diff-card" aria-label="Comparación visual de cambios">
+        <div class="diff-header">
+          <span>Comparador de Cambios (Diff Viewer)</span>
+          <span>${diffs.length} ${diffs.length === 1 ? "cambio" : "cambios"}</span>
+        </div>
+        ${rowsHtml}
+      </div>
+    `;
+  }
+
+  /* =========================================================================
+   * 4. FILTRADO Y RENDERIZADO DE LA LÍNEA DE TIEMPO CINEMATOGRÁFICA
+   * ========================================================================= */
+  function prepararEventos(historial) {
+    const lista = Array.isArray(historial) ? historial : [];
+    return lista.map((entry) => {
+      const clasificacion = clasificarEvento(entry);
+      const diffs = extraerDiffs(entry);
+      return {
+        raw: entry,
+        ...clasificacion,
+        diffs,
+        tieneDiff: diffs.length > 0,
+      };
+    });
+  }
+
+  function coincideFiltro(evento, filtro) {
+    if (!filtro || filtro === "todos") return true;
+    if (filtro === "con_diff") return evento.tieneDiff;
+    if (filtro === "estado") {
+      return evento.categoria === "estado" || evento.categoria === "creacion";
+    }
+    return evento.categoria === filtro;
+  }
+
+  function calcularContadores(eventos) {
+    const counts = {};
+    DEFINICION_FILTROS.forEach((f) => {
+      counts[f.key] = eventos.filter((ev) => coincideFiltro(ev, f.key)).length;
+    });
+    return counts;
+  }
+
+  function renderFilterBar(toolbarEl, eventos, activeFilter) {
+    if (!toolbarEl) return;
+
+    const counts = calcularContadores(eventos);
+    const chipsHtml = DEFINICION_FILTROS.map((f) => {
+      const count = counts[f.key] || 0;
+      const isActive = activeFilter === f.key;
+      return `
+        <button
+          type="button"
+          class="filter-chip ${isActive ? "is-active" : ""}"
+          data-timeline-filter="${esc(f.key)}"
+          aria-pressed="${String(isActive)}"
+        >
+          <span>${esc(f.label)}</span>
+          <span class="filter-chip-count">${count}</span>
+        </button>
+      `;
+    }).join("");
+
+    toolbarEl.innerHTML = `<div class="filter-chips" role="group" aria-label="Filtrar línea de tiempo">${chipsHtml}</div>`;
+  }
+
+  function renderEventosLista(listEl, eventos, activeFilter) {
+    if (!listEl) return;
+
+    const UI = getUI();
+    const filtrados = eventos.filter((ev) => coincideFiltro(ev, activeFilter));
+
+    if (eventos.length === 0) {
+      listEl.innerHTML = `<p class="empty-state" style="padding: 1.1rem">Sin registros en la bitácora de auditoría.</p>`;
+      return;
+    }
+
+    if (filtrados.length === 0) {
+      listEl.innerHTML = `<p class="empty-state" style="padding: 1.1rem">No hay eventos registrados para el filtro seleccionado.</p>`;
+      return;
+    }
+
+    listEl.innerHTML = filtrados
+      .map((ev) => {
+        const h = ev.raw;
+        const accion = esc(h.accion || "Evento");
+        const usuarioNombre = esc(h.usuario_nombre || "Sistema");
+        const usuarioRol = esc(h.usuario_rol || "sistema");
+        const fecha = esc(
+          UI
+            ? UI.formatDateTime(h.fecha_registro)
+            : String(h.fecha_registro || ""),
+        );
+        const ipTexto = h.ip_origen ? ` • IP: ${esc(h.ip_origen)}` : "";
+        const detalle = esc(h.detalle || "");
+
+        const estadoAnt = h.estado_anterior ? String(h.estado_anterior) : null;
+        const estadoNuevo = h.estado_nuevo ? String(h.estado_nuevo) : null;
+        const mostrarTransicion =
+          (estadoAnt || estadoNuevo) && estadoAnt !== estadoNuevo;
+
+        let transicionHtml = "";
+        if (mostrarTransicion) {
+          const badgeAnt = estadoAnt
+            ? `<span class="${UI ? UI.getEstadoBadgeClass(estadoAnt) : "badge"}">${esc(estadoAnt)}</span>`
+            : `<span class="badge estado-Borrador">Inicial</span>`;
+          const badgeNuevo = estadoNuevo
+            ? `<span class="${UI ? UI.getEstadoBadgeClass(estadoNuevo) : "badge"}">${esc(estadoNuevo)}</span>`
+            : `<span class="badge estado-Borrador">-</span>`;
+
+          transicionHtml = `
+            <div class="timeline-transition">
+              <span>Transición:</span>
+              ${badgeAnt}
+              <span class="timeline-arrow" aria-hidden="true">→</span>
+              ${badgeNuevo}
+            </div>
+          `;
+        }
+
+        const diffCardHtml = renderDiffCard(ev.diffs);
+
+        return `
+          <article class="timeline-item ${ev.cssClass}">
+            <div class="timeline-meta">
+              <div class="timeline-title-wrap">
+                <span class="timeline-type-pill">${esc(ev.etiqueta)}</span>
+                <strong>${accion}</strong>
+                <span>• ${usuarioNombre} (${usuarioRol})${ipTexto}</span>
+              </div>
+              <span>${fecha}</span>
+            </div>
+            ${transicionHtml}
+            <p class="timeline-detail">${detalle}</p>
+            ${diffCardHtml}
+          </article>
+        `;
+      })
+      .join("");
+
+    if (UI && typeof UI.applyStaggerReveal === "function") {
+      UI.applyStaggerReveal(listEl.querySelectorAll(".timeline-item"), 38);
+    }
+  }
+
+  function bindToolbarEvents(toolbarEl, listEl) {
+    if (!toolbarEl || toolbarEl.dataset.diffTimelineBound === "true") return;
+    toolbarEl.dataset.diffTimelineBound = "true";
+
+    toolbarEl.addEventListener("click", (event) => {
+      const chip = event.target.closest("[data-timeline-filter]");
+      if (!chip) return;
+
+      const nextFilter = chip.dataset.timelineFilter || "todos";
+      const currentState = mountRegistry.get(listEl);
+      if (!currentState || currentState.activeFilter === nextFilter) return;
+
+      currentState.activeFilter = nextFilter;
+      renderFilterBar(toolbarEl, currentState.eventos, nextFilter);
+      renderEventosLista(listEl, currentState.eventos, nextFilter);
+    });
+  }
+
+  /**
+   * Punto de entrada principal para renderizar la Timeline Cinematográfica + Diff Viewer.
+   * @param {Object} options
+   * @param {HTMLElement} [options.toolbarEl] - Contenedor de chips de filtro
+   * @param {HTMLElement} options.listEl - Contenedor .timeline de eventos
+   * @param {Array} options.historial - Arreglo devuelto por GET /api/solicitudes/:id/historial
+   * @param {string} [options.activeFilter] - Filtro inicial opcional ('todos' por defecto)
+   */
+  function render(options = {}) {
+    const {
+      toolbarEl = null,
+      listEl = null,
+      historial = [],
+      activeFilter,
+    } = options;
+
+    if (!listEl) return;
+
+    const prevState = mountRegistry.get(listEl);
+    const filtroEfectivo =
+      typeof activeFilter === "string"
+        ? activeFilter
+        : prevState
+          ? prevState.activeFilter
+          : "todos";
+
+    const eventos = prepararEventos(historial);
+
+    mountRegistry.set(listEl, {
+      toolbarEl,
+      eventos,
+      activeFilter: filtroEfectivo,
+    });
+
+    bindToolbarEvents(toolbarEl, listEl);
+    renderFilterBar(toolbarEl, eventos, filtroEfectivo);
+    renderEventosLista(listEl, eventos, filtroEfectivo);
+  }
+
+  global.MiAmbienteDiffViewer = {
+    clasificarEvento,
+    extraerDiffs,
+    computeWordDiff,
+    renderDiffCard,
+    render,
+  };
+})(window);

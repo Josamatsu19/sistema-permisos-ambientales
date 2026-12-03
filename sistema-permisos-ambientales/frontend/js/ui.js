@@ -1,8 +1,9 @@
 /**
- * Sprint 8 - Core UI/UX & Utilidades Compartidas (MiAmbiente)
+ * Sprint 8 & 9 - Core UI/UX & Utilidades Compartidas (MiAmbiente)
  * Espacio de nombres global: window.MiAmbienteUI
  * Incluye: Tema Claro/Oscuro, Toasts, escapeHtml (anti-XSS), apiFetch (anti-bucle 401),
- * descarga autenticada de documentos, Skeleton Loaders, Anillos SVG KPI y Staggered Reveal.
+ * fetchDocumentoBlob y descarga autenticada, uploadFileWithProgress (XHR para Drag & Drop),
+ * Skeleton Loaders, Anillos SVG KPI y Staggered Reveal.
  */
 (function (global) {
   "use strict";
@@ -40,6 +41,13 @@
     });
   }
 
+  function formatFileSize(bytes) {
+    const size = Number(bytes) || 0;
+    if (size < 1024) return `${size} B`;
+    if (size < 1024 * 1024) return `${Math.max(1, Math.round(size / 1024))} KB`;
+    return `${(size / (1024 * 1024)).toFixed(2)} MB`;
+  }
+
   function prefersReducedMotion() {
     return (
       typeof window.matchMedia === "function" &&
@@ -48,7 +56,7 @@
   }
 
   /* =========================================================================
-   * 2. GESTIÓN DE SESIÓN JWT Y CAPA HTTP (apiFetch)
+   * 2. GESTIÓN DE SESIÓN JWT, CAPA HTTP (apiFetch) Y ARCHIVOS CON PROGRESO
    * ========================================================================= */
   function parseJwtPayload(token) {
     try {
@@ -126,6 +134,12 @@
     return false;
   }
 
+  function buildApiUrl(endpoint) {
+    return endpoint.startsWith("http")
+      ? endpoint
+      : `${API_URL}${endpoint.startsWith("/") ? endpoint : "/" + endpoint}`;
+  }
+
   /**
    * Wrapper centralizado de fetch:
    * - Inyecta Authorization: Bearer automáticamente.
@@ -154,9 +168,7 @@
       }
     }
 
-    const url = endpoint.startsWith("http")
-      ? endpoint
-      : `${API_URL}${endpoint.startsWith("/") ? endpoint : "/" + endpoint}`;
+    const url = buildApiUrl(endpoint);
 
     const response = await fetch(url, {
       ...fetchOptions,
@@ -179,19 +191,91 @@
   }
 
   /**
-   * Sprint 8 SecOps: Abrir o descargar un anexo técnico usando el endpoint protegido con JWT
-   * (sustituye los antiguos enlaces directos sin autenticación a /uploads).
+   * Sprint 9: Subida multipart con progreso porcentual real vía XMLHttpRequest.
+   * Mantiene autenticación Bearer JWT e intercepción de sesión expirada (401).
    */
-  async function abrirDocumentoAutenticado(
-    docId,
-    nombreOriginal,
-    modo = "ver",
-  ) {
+  function uploadFileWithProgress(endpoint, formData, options = {}) {
+    const { onProgress = null, auth = true, method = "POST" } = options;
+
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      const url = buildApiUrl(endpoint);
+
+      xhr.open(method, url, true);
+
+      if (auth) {
+        const token = localStorage.getItem("token");
+        if (token) {
+          xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+        }
+      }
+
+      if (xhr.upload && typeof onProgress === "function") {
+        xhr.upload.addEventListener("progress", (event) => {
+          if (event.lengthComputable && event.total > 0) {
+            const percent = Math.min(
+              100,
+              Math.round((event.loaded / event.total) * 100),
+            );
+            onProgress({
+              loaded: event.loaded,
+              total: event.total,
+              percent,
+            });
+          }
+        });
+      }
+
+      xhr.addEventListener("load", () => {
+        if (xhr.status === 401 && auth) {
+          clearSession();
+          window.location.href = "login.html?expired=1";
+          reject(
+            new Error("Sesión expirada. Redirigiendo al inicio de sesión..."),
+          );
+          return;
+        }
+
+        let data = null;
+        try {
+          if (xhr.responseText) {
+            data = JSON.parse(xhr.responseText);
+          }
+        } catch (err) {
+          data = null;
+        }
+
+        const isOk =
+          xhr.status >= 200 && xhr.status < 300 && (!data || data.ok !== false);
+
+        resolve({
+          status: xhr.status,
+          data,
+          ok: isOk,
+        });
+      });
+
+      xhr.addEventListener("error", () => {
+        reject(new Error("Error de red al subir el documento."));
+      });
+
+      xhr.addEventListener("abort", () => {
+        reject(new Error("La carga del documento fue cancelada."));
+      });
+
+      xhr.send(formData);
+    });
+  }
+
+  /**
+   * Sprint 9: Obtener Blob autenticado + ObjectURL gestionable para visor Split-Screen o descarga.
+   */
+  async function fetchDocumentoBlob(docId, modo = "ver") {
     const token = localStorage.getItem("token");
     if (!token) {
       clearSession();
       window.location.href = "login.html?expired=1";
-      return;
+      throw new Error("Sesión expirada. Redirigiendo al inicio de sesión...");
     }
 
     const endpoint = `${API_URL}/documentos/${encodeURIComponent(docId)}/descargar?modo=${encodeURIComponent(modo)}`;
@@ -203,7 +287,7 @@
     if (response.status === 401) {
       clearSession();
       window.location.href = "login.html?expired=1";
-      return;
+      throw new Error("Sesión expirada. Redirigiendo al inicio de sesión...");
     }
 
     if (!response.ok) {
@@ -218,14 +302,35 @@
     }
 
     const blob = await response.blob();
+    const mimeType =
+      response.headers.get("content-type") ||
+      blob.type ||
+      "application/octet-stream";
     const objectUrl = URL.createObjectURL(blob);
 
+    return {
+      blob,
+      mimeType,
+      objectUrl,
+      revoke: () => URL.revokeObjectURL(objectUrl),
+    };
+  }
+
+  /**
+   * Sprint 8/9 SecOps: Abrir en nueva pestaña o descargar un anexo técnico con autenticación JWT.
+   */
+  async function abrirDocumentoAutenticado(
+    docId,
+    nombreOriginal,
+    modo = "ver",
+  ) {
+    const recurso = await fetchDocumentoBlob(docId, modo);
+
     if (modo === "ver") {
-      const popup = window.open(objectUrl, "_blank", "noopener");
+      const popup = window.open(recurso.objectUrl, "_blank", "noopener");
       if (!popup) {
-        // Si el navegador bloquea ventanas emergentes, descargar directamente
         const link = document.createElement("a");
-        link.href = objectUrl;
+        link.href = recurso.objectUrl;
         link.download = nombreOriginal || `documento-${docId}`;
         document.body.appendChild(link);
         link.click();
@@ -233,14 +338,14 @@
       }
     } else {
       const link = document.createElement("a");
-      link.href = objectUrl;
+      link.href = recurso.objectUrl;
       link.download = nombreOriginal || `documento-${docId}`;
       document.body.appendChild(link);
       link.click();
       link.remove();
     }
 
-    setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+    setTimeout(() => recurso.revoke(), 60000);
   }
 
   /* =========================================================================
@@ -569,15 +674,6 @@
     requestAnimationFrame(step);
   }
 
-  /**
-   * Actualiza una tarjeta KPI con valor animado y anillo SVG de progreso proporcional.
-   * @param {Object} config
-   * @param {string} config.valueId - ID del elemento numérico (ej. 'kpiAprobadas')
-   * @param {string} config.ringId - ID del <circle class="kpi-ring-progress">
-   * @param {string} config.percentId - ID del texto porcentual dentro del anillo
-   * @param {number} config.value - Conteo numérico real
-   * @param {number} config.percentage - Porcentaje (0 a 100) para llenar el anillo
-   */
   function updateKpiRing({ valueId, ringId, percentId, value, percentage }) {
     const valueEl = document.getElementById(valueId);
     const ringEl = document.getElementById(ringId);
@@ -670,6 +766,7 @@
     KPI_RING_CIRCUMFERENCE,
     escapeHtml,
     formatDateTime,
+    formatFileSize,
     prefersReducedMotion,
     isTokenValid,
     clearSession,
@@ -677,6 +774,8 @@
     requireAuth,
     redirectIfAuthenticated,
     apiFetch,
+    uploadFileWithProgress,
+    fetchDocumentoBlob,
     abrirDocumentoAutenticado,
     getTheme,
     setTheme,

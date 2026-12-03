@@ -1,5 +1,6 @@
 document.addEventListener("DOMContentLoaded", () => {
   const UI = window.MiAmbienteUI;
+  const ImpactMeter = window.MiAmbienteImpactMeter;
   const session = UI.requireAuth();
   if (!session) return;
 
@@ -9,21 +10,48 @@ document.addEventListener("DOMContentLoaded", () => {
   if (navNombre) navNombre.textContent = usuario.nombre || "Usuario";
   if (navRol) navRol.textContent = usuario.rol || "solicitante";
 
+  // Referencias del Wizard
   const formCrear = document.getElementById("formCrearSolicitud");
   const alertaCrear = document.getElementById("alertaCrear");
-  const btnSimular = document.getElementById("btnSimularClasificacion");
-  const btnGuardar = document.getElementById("btnGuardarSolicitud");
-  const cajaResultado = document.getElementById("cajaResultadoSimulacion");
-  const badgeCategoria = document.getElementById("simCategoriaBadge");
-  const textoPuntaje = document.getElementById("simPuntajeTexto");
-  const barraProgreso = document.getElementById("simBarraProgreso");
-  const textoJustificacion = document.getElementById("simJustificacionTexto");
-  const avisoDesactualizado = document.getElementById(
-    "simEstadoDesactualizado",
+  const stepButtons = Array.from(
+    document.querySelectorAll("[data-wizard-step]"),
   );
+  const wizardPanes = Array.from(document.querySelectorAll("[data-pane]"));
+  const btnPrev = document.getElementById("btnWizardPrev");
+  const btnNext = document.getElementById("btnWizardNext");
+  const btnGuardar = document.getElementById("btnGuardarSolicitud");
+  const summaryGrid = document.getElementById("wizardSummaryGrid");
+
+  // Referencias del Slider/Input sincronizado de Hectáreas
+  const sliderHectareas = document.getElementById("extension_hectareas_slider");
+  const inputHectareas = document.getElementById("extension_hectareas");
+
+  // Referencias de verificación autoritativa (Paso 4)
+  const cajaVerificacion = document.getElementById("cajaVerificacionServidor");
+  const badgeCategoria = document.getElementById("simCategoriaBadge");
+  const badgeEstadoServidor = document.getElementById("badgeEstadoServidor");
+  const btnReverificar = document.getElementById("btnReverificarServidor");
+  const barraProgreso = document.getElementById("simBarraProgreso");
+  const textoPuntaje = document.getElementById("simPuntajeTexto");
+  const textoJustificacion = document.getElementById("simJustificacionTexto");
+
+  // Referencias del Live Impact Meter lateral
+  const meterRefs = {
+    cardEl: document.getElementById("liveImpactMeterCard"),
+    arcEl: document.getElementById("meterGaugeArc"),
+    scoreEl: document.getElementById("meterScoreValue"),
+    categoryBadgeEl: document.getElementById("meterCategoryBadge"),
+    summaryEl: document.getElementById("meterSummaryText"),
+    criticalAlertEl: document.getElementById("meterCriticalAlert"),
+    factorsListEl: document.getElementById("meterFactorsList"),
+  };
+
+  let pasoActual = 1;
+  let maxPasoCompletado = 0;
+  let ultimaFirmaVerificada = null;
+  let ultimoDictamenLocal = null;
 
   const camposMatriz = [
-    "extension_hectareas",
     "afectacion_hidrica",
     "afectacion_forestal",
     "nivel_emisiones",
@@ -32,27 +60,91 @@ document.addEventListener("DOMContentLoaded", () => {
     "manejo_residuos_peligrosos",
   ];
 
-  let simulacionActiva = false;
+  // Sincronización bidireccional Slider <-> Input numérico de Hectáreas
+  sliderHectareas.addEventListener("input", () => {
+    inputHectareas.value = sliderHectareas.value;
+    actualizarMedidorEnVivo();
+  });
 
+  inputHectareas.addEventListener("input", () => {
+    const val = parseFloat(inputHectareas.value);
+    if (Number.isFinite(val)) {
+      sliderHectareas.value = String(Math.min(100, Math.max(0, val)));
+    }
+    actualizarMedidorEnVivo();
+  });
+
+  // Reactividad en vivo para los demás 6 factores
   camposMatriz.forEach((id) => {
     const el = document.getElementById(id);
     if (!el) return;
-    const evento =
-      el.tagName === "INPUT" && el.type === "number" ? "input" : "change";
-    el.addEventListener(evento, () => {
-      if (simulacionActiva && avisoDesactualizado) {
-        avisoDesactualizado.style.display = "block";
-      }
+    el.addEventListener("change", () => {
+      actualizarMedidorEnVivo();
     });
   });
 
-  btnSimular.addEventListener("click", simularClasificacion);
+  // Navegación del Wizard
+  btnPrev.addEventListener("click", () => {
+    if (pasoActual > 1) {
+      irAPaso(pasoActual - 1);
+    }
+  });
+
+  btnNext.addEventListener("click", () => {
+    if (validarPaso(pasoActual)) {
+      maxPasoCompletado = Math.max(maxPasoCompletado, pasoActual);
+      irAPaso(pasoActual + 1);
+    }
+  });
+
+  stepButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const destino = Number(btn.dataset.wizardStep);
+      if (!destino || destino === pasoActual) return;
+
+      if (destino < pasoActual) {
+        irAPaso(destino);
+        return;
+      }
+
+      // Validar todos los pasos previos al destino
+      for (let p = 1; p < destino; p += 1) {
+        if (!validarPaso(p)) {
+          irAPaso(p);
+          return;
+        }
+        maxPasoCompletado = Math.max(maxPasoCompletado, p);
+      }
+
+      irAPaso(destino);
+    });
+  });
+
+  // Evitar envío prematuro con tecla Enter en pasos 1..3 (salvo dentro de textarea)
+  formCrear.addEventListener("keydown", (event) => {
+    if (
+      event.key === "Enter" &&
+      pasoActual < 4 &&
+      event.target &&
+      event.target.tagName !== "TEXTAREA"
+    ) {
+      event.preventDefault();
+      if (validarPaso(pasoActual)) {
+        maxPasoCompletado = Math.max(maxPasoCompletado, pasoActual);
+        irAPaso(pasoActual + 1);
+      }
+    }
+  });
+
+  btnReverificar.addEventListener("click", () => {
+    ultimaFirmaVerificada = null;
+    verificarConServidor();
+  });
+
   formCrear.addEventListener("submit", guardarSolicitud);
 
   function obtenerDatosCuestionario() {
-    const rawHectareas = parseFloat(
-      document.getElementById("extension_hectareas").value,
-    );
+    const rawHectareas = parseFloat(inputHectareas.value);
     const extension_hectareas =
       Number.isFinite(rawHectareas) && rawHectareas >= 0 ? rawHectareas : 0;
 
@@ -71,36 +163,200 @@ document.addEventListener("DOMContentLoaded", () => {
     };
   }
 
-  function aplicarEstiloCategoria(categoria, puntaje) {
-    const texto = String(categoria || "");
-    const porcentajeBarra = Math.max(
-      4,
-      Math.min(100, Math.round(Number(puntaje) || 0)),
+  function actualizarMedidorEnVivo() {
+    const cuestionario = obtenerDatosCuestionario();
+    ultimoDictamenLocal = ImpactMeter.calcularDictamenLocal(cuestionario);
+    ImpactMeter.renderMeter(meterRefs, ultimoDictamenLocal);
+
+    // Si el usuario modificó algo después de verificar en servidor, invalidar firma
+    const firmaActual = JSON.stringify(cuestionario);
+    if (ultimaFirmaVerificada && firmaActual !== ultimaFirmaVerificada) {
+      ultimaFirmaVerificada = null;
+      if (badgeEstadoServidor) {
+        badgeEstadoServidor.textContent = "Pendiente de re-verificación";
+        badgeEstadoServidor.className = "badge estado-Con-Observaciones";
+      }
+    }
+
+    if (pasoActual === 4) {
+      renderizarResumenPaso4();
+      pintarDictamenPaso4(ultimoDictamenLocal);
+    }
+  }
+
+  function validarPaso(paso) {
+    alertaCrear.style.display = "none";
+
+    if (paso === 1) {
+      const inputNombre = document.getElementById("nombre_proyecto");
+      const inputUbicacion = document.getElementById("ubicacion");
+      const inputDescripcion = document.getElementById("descripcion");
+
+      if (!inputNombre.value.trim()) {
+        UI.showAlert(
+          alertaCrear,
+          "Ingrese el nombre del proyecto para continuar al Paso 2.",
+          "error",
+        );
+        inputNombre.focus();
+        return false;
+      }
+
+      if (!inputUbicacion.value.trim()) {
+        UI.showAlert(
+          alertaCrear,
+          "Ingrese la ubicación geográfica del proyecto (Provincia, Distrito, Corregimiento).",
+          "error",
+        );
+        inputUbicacion.focus();
+        return false;
+      }
+
+      if (!inputDescripcion.value.trim()) {
+        UI.showAlert(
+          alertaCrear,
+          "Describa brevemente el alcance técnico del proyecto antes de continuar.",
+          "error",
+        );
+        inputDescripcion.focus();
+        return false;
+      }
+    }
+
+    if (paso === 2) {
+      const hectareasVal = parseFloat(inputHectareas.value);
+      if (!Number.isFinite(hectareasVal) || hectareasVal < 0) {
+        UI.showAlert(
+          alertaCrear,
+          "Ingrese un área de intervención válida en hectáreas (mayor o igual a 0).",
+          "error",
+        );
+        inputHectareas.focus();
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  function irAPaso(nuevoPaso) {
+    pasoActual = Math.max(1, Math.min(4, nuevoPaso));
+
+    wizardPanes.forEach((pane) => {
+      const num = Number(pane.dataset.pane);
+      pane.classList.toggle("is-active", num === pasoActual);
+    });
+
+    stepButtons.forEach((btn) => {
+      const num = Number(btn.dataset.wizardStep);
+      const esActivo = num === pasoActual;
+      const esCompletado = num < pasoActual || num <= maxPasoCompletado;
+
+      btn.classList.toggle("is-active", esActivo);
+      btn.classList.toggle("is-completed", !esActivo && esCompletado);
+
+      if (esActivo) {
+        btn.setAttribute("aria-current", "step");
+      } else {
+        btn.removeAttribute("aria-current");
+      }
+    });
+
+    btnPrev.style.display = pasoActual > 1 ? "inline-flex" : "none";
+    btnNext.style.display = pasoActual < 4 ? "inline-flex" : "none";
+    btnGuardar.style.display = pasoActual === 4 ? "inline-flex" : "none";
+
+    if (pasoActual === 4) {
+      renderizarResumenPaso4();
+      pintarDictamenPaso4(ultimoDictamenLocal);
+      verificarConServidor();
+    }
+
+    if (window.scrollY > 140) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
+
+  function renderizarResumenPaso4() {
+    const nombre = UI.escapeHtml(
+      document.getElementById("nombre_proyecto").value.trim(),
     );
+    const sector = UI.escapeHtml(document.getElementById("sector").value);
+    const ubicacion = UI.escapeHtml(
+      document.getElementById("ubicacion").value.trim(),
+    );
+    const permiso = UI.escapeHtml(
+      document.getElementById("tipo_permiso").value,
+    );
+    const descripcion = UI.escapeHtml(
+      document.getElementById("descripcion").value.trim(),
+    );
+    const cuestionario = obtenerDatosCuestionario();
 
-    badgeCategoria.textContent = texto || "Pendiente";
-    badgeCategoria.className = UI.getCategoriaBadgeClass(texto);
+    summaryGrid.innerHTML = `
+      <div class="summary-tile">
+        <small>Proyecto</small>
+        <strong>${nombre || "Sin especificar"}</strong>
+      </div>
+      <div class="summary-tile">
+        <small>Sector Productivo</small>
+        <strong>${sector}</strong>
+      </div>
+      <div class="summary-tile">
+        <small>Ubicación Geográfica</small>
+        <strong>${ubicacion || "Sin especificar"}</strong>
+      </div>
+      <div class="summary-tile">
+        <small>Tipo de Trámite</small>
+        <strong>${permiso}</strong>
+      </div>
+      <div class="summary-tile">
+        <small>Área y Residuos Peligrosos</small>
+        <strong>${cuestionario.extension_hectareas} ha • ${cuestionario.manejo_residuos_peligrosos ? "Con residuos peligrosos" : "Sin residuos peligrosos"}</strong>
+      </div>
+      <div class="summary-tile">
+        <small>Descripción Técnica</small>
+        <strong>${descripcion.length > 120 ? `${descripcion.slice(0, 120)}…` : descripcion || "Sin descripción"}</strong>
+      </div>
+    `;
+  }
 
-    if (texto.includes("III")) {
-      cajaResultado.style.borderLeftColor = "var(--danger)";
+  function pintarDictamenPaso4(dictamen) {
+    if (!dictamen) return;
+    const cat = String(dictamen.categoria_resultante || "Pendiente");
+    const puntaje = Number(dictamen.puntaje_total) || 0;
+    const pctBarra = Math.max(4, Math.min(100, Math.round(puntaje)));
+
+    badgeCategoria.textContent = cat;
+    badgeCategoria.className = UI.getCategoriaBadgeClass(cat);
+    textoPuntaje.textContent = `Puntaje de Impacto: ${puntaje} pts`;
+    textoJustificacion.textContent = dictamen.justificacion_tecnica || "";
+
+    if (cat.includes("III")) {
+      cajaVerificacion.style.borderLeftColor = "var(--danger)";
       barraProgreso.style.background = "var(--danger)";
-    } else if (texto.includes("II")) {
-      cajaResultado.style.borderLeftColor = "var(--warning)";
+    } else if (cat.includes("II")) {
+      cajaVerificacion.style.borderLeftColor = "var(--warning)";
       barraProgreso.style.background = "var(--warning)";
     } else {
-      cajaResultado.style.borderLeftColor = "var(--success)";
+      cajaVerificacion.style.borderLeftColor = "var(--success)";
       barraProgreso.style.background =
         "linear-gradient(90deg, var(--primary-light), var(--accent))";
     }
 
     requestAnimationFrame(() => {
-      barraProgreso.style.width = `${porcentajeBarra}%`;
+      barraProgreso.style.width = `${pctBarra}%`;
     });
   }
 
-  async function simularClasificacion() {
+  async function verificarConServidor() {
     const cuestionario = obtenerDatosCuestionario();
-    UI.setButtonLoading(btnSimular, true, "Calculando...");
+    const firma = JSON.stringify(cuestionario);
+    if (firma === ultimaFirmaVerificada) return;
+
+    badgeEstadoServidor.textContent = "Verificando con API...";
+    badgeEstadoServidor.className = "badge estado-Enviada";
+    UI.setButtonLoading(btnReverificar, true, "Validando...");
 
     try {
       const { ok, data } = await UI.apiFetch("/clasificacion/simular", {
@@ -108,45 +364,22 @@ document.addEventListener("DOMContentLoaded", () => {
         body: JSON.stringify(cuestionario),
       });
 
-      if (!ok || !data || !data.simulacion) {
-        UI.showAlert(
-          alertaCrear,
-          (data && data.mensaje) ||
-            "No se pudo calcular la simulación ambiental.",
-          "error",
-        );
-        return;
+      if (ok && data && data.simulacion) {
+        ultimaFirmaVerificada = firma;
+        pintarDictamenPaso4(data.simulacion);
+        badgeEstadoServidor.textContent = "Verificado por Servidor MiAmbiente";
+        badgeEstadoServidor.className = "badge estado-Aprobada";
+      } else {
+        badgeEstadoServidor.textContent = "Estimación local activa";
+        badgeEstadoServidor.className = "badge estado-Con-Observaciones";
       }
-
-      const sim = data.simulacion;
-      const puntaje = Number(sim.puntaje_total) || 0;
-
-      textoPuntaje.textContent = `Puntaje de Impacto: ${puntaje} pts`;
-      textoJustificacion.textContent = sim.justificacion_tecnica || "";
-
-      if (avisoDesactualizado) {
-        avisoDesactualizado.style.display = "none";
-      }
-
-      cajaResultado.style.display = "block";
-      aplicarEstiloCategoria(sim.categoria_resultante, puntaje);
-      simulacionActiva = true;
-
-      UI.showToast(
-        `Simulación lista: ${sim.categoria_resultante} (${puntaje} pts).`,
-        "info",
-        3500,
-      );
     } catch (error) {
       if (!String(error.message || "").includes("Sesión expirada")) {
-        UI.showAlert(
-          alertaCrear,
-          "Error de conexión al simular la clasificación ambiental.",
-          "error",
-        );
+        badgeEstadoServidor.textContent = "Estimación local (sin conexión)";
+        badgeEstadoServidor.className = "badge estado-Con-Observaciones";
       }
     } finally {
-      UI.setButtonLoading(btnSimular, false);
+      UI.setButtonLoading(btnReverificar, false);
     }
   }
 
@@ -154,46 +387,22 @@ document.addEventListener("DOMContentLoaded", () => {
     e.preventDefault();
     alertaCrear.style.display = "none";
 
-    const inputNombre = document.getElementById("nombre_proyecto");
-    const inputUbicacion = document.getElementById("ubicacion");
-    const inputDescripcion = document.getElementById("descripcion");
-    const inputHectareas = document.getElementById("extension_hectareas");
-
-    const nombre_proyecto = inputNombre.value.trim();
-    const sector = document.getElementById("sector").value;
-    const ubicacion = inputUbicacion.value.trim();
-    const tipo_permiso = document.getElementById("tipo_permiso").value;
-    const descripcion = inputDescripcion.value.trim();
-    const hectareasVal = parseFloat(inputHectareas.value);
-
-    if (!nombre_proyecto || !ubicacion || !descripcion) {
-      UI.showAlert(
-        alertaCrear,
-        "Complete todos los campos obligatorios del proyecto antes de continuar.",
-        "error",
-      );
-      if (!nombre_proyecto) inputNombre.focus();
-      else if (!ubicacion) inputUbicacion.focus();
-      else inputDescripcion.focus();
+    if (!validarPaso(1)) {
+      irAPaso(1);
       return;
     }
 
-    if (!Number.isFinite(hectareasVal) || hectareasVal < 0) {
-      UI.showAlert(
-        alertaCrear,
-        "Ingrese un área de intervención válida en hectáreas (mayor o igual a 0).",
-        "error",
-      );
-      inputHectareas.focus();
+    if (!validarPaso(2)) {
+      irAPaso(2);
       return;
     }
 
     const payload = {
-      nombre_proyecto,
-      sector,
-      ubicacion,
-      tipo_permiso,
-      descripcion,
+      nombre_proyecto: document.getElementById("nombre_proyecto").value.trim(),
+      sector: document.getElementById("sector").value,
+      ubicacion: document.getElementById("ubicacion").value.trim(),
+      tipo_permiso: document.getElementById("tipo_permiso").value,
+      descripcion: document.getElementById("descripcion").value.trim(),
       cuestionario_ambiental: obtenerDatosCuestionario(),
     };
 
@@ -239,4 +448,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
   }
+
+  // Inicialización inmediata del Live Impact Meter con valores por defecto
+  actualizarMedidorEnVivo();
 });

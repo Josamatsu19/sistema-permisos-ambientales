@@ -1,0 +1,870 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>
+      Sandbox Paleta Ctrl+K | MiAmbiente Panamá (Sprint 10 - Track 2)
+    </title>
+    <script src="js/theme-init.js"></script>
+    <link rel="stylesheet" href="css/styles.css" />
+    <link rel="stylesheet" href="css/a11y-perf.css" />
+    <link rel="stylesheet" href="css/command-palette.css" />
+    <style>
+      .demo-container {
+        max-width: 1120px;
+      }
+
+      .demo-hero {
+        border-top: 4px solid var(--primary-light);
+      }
+
+      .demo-hero-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 1rem;
+        flex-wrap: wrap;
+      }
+
+      .demo-hero h1 {
+        color: var(--primary);
+        font-size: clamp(1.35rem, 2.2vw, 1.8rem);
+        letter-spacing: -0.02em;
+        margin-bottom: 0.35rem;
+      }
+
+      .demo-role-pills {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+      }
+
+      .demo-role-btn.is-selected {
+        background: var(--primary);
+        color: #ffffff;
+        border-color: var(--primary);
+      }
+
+      [data-theme="dark"] .demo-role-btn.is-selected {
+        color: #041d15;
+      }
+
+      .demo-shortcuts-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+        gap: 0.75rem;
+        margin-top: 0.9rem;
+      }
+
+      .demo-shortcut-card {
+        display: flex;
+        flex-direction: column;
+        gap: 0.45rem;
+        padding: 0.9rem 1rem;
+        border-radius: var(--radius-sm);
+        background: var(--surface-subtle);
+        border: 1px solid var(--border);
+      }
+
+      .demo-shortcut-card strong {
+        color: var(--text-strong);
+        font-size: 0.88rem;
+      }
+
+      .demo-shortcut-card span {
+        color: var(--muted);
+        font-size: 0.8rem;
+        line-height: 1.4;
+      }
+
+      .demo-log-list {
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 0.45rem;
+        max-height: 290px;
+        overflow-y: auto;
+        padding-right: 0.25rem;
+      }
+
+      .demo-log-item {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.55rem 0.75rem;
+        border-radius: var(--radius-sm);
+        background: var(--surface-subtle);
+        border: 1px solid var(--border);
+        font-size: 0.82rem;
+      }
+
+      .demo-log-time {
+        font-family:
+          "Cascadia Code", "Consolas", "SFMono-Regular", ui-monospace, monospace;
+        font-size: 0.74rem;
+        color: var(--muted);
+        flex-shrink: 0;
+      }
+
+      .demo-checklist {
+        padding-left: 1.15rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.45rem;
+        font-size: 0.86rem;
+        color: var(--text);
+      }
+
+      .demo-code-chip {
+        font-family:
+          "Cascadia Code", "Consolas", "SFMono-Regular", ui-monospace, monospace;
+        font-size: 0.78rem;
+        padding: 0.12rem 0.42rem;
+        border-radius: 5px;
+        background: var(--surface-solid);
+        border: 1px solid var(--border);
+      }
+    </style>
+  </head>
+  <body>
+    <nav class="navbar">
+      <a href="demo-command-palette.html" class="navbar-brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.1"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"
+            ></path>
+            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"></path>
+          </svg>
+        </span>
+        <span>MiAmbiente | Sandbox Paleta Ctrl + K</span>
+      </a>
+
+      <div class="navbar-user">
+        <button
+          type="button"
+          class="cmd-trigger-btn"
+          data-command-palette-trigger
+          aria-label="Abrir paleta de comandos (Ctrl+K)"
+        >
+          <span class="cmd-trigger-label">
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <span>Buscar comando o expediente…</span>
+          </span>
+          <kbd class="cmd-kbd">Ctrl K</kbd>
+        </button>
+
+        <span id="demoNavUsuario">Sandbox</span>
+        <span id="demoNavRol" class="badge badge-rol">MODO DEMO</span>
+
+        <button
+          type="button"
+          class="theme-toggle"
+          data-theme-toggle
+          aria-label="Cambiar tema"
+        ></button>
+
+        <a href="dashboard.html" class="btn btn-secondary btn-sm">Panel Real</a>
+      </div>
+    </nav>
+
+    <main class="container demo-container">
+      <!-- Encabezado y Selector de Modo / Rol RBAC -->
+      <section class="card demo-hero" data-reveal aria-labelledby="demoTitle">
+        <div class="demo-hero-head">
+          <div>
+            <div class="toolbar-actions" style="margin-bottom: 0.65rem">
+              <span class="badge cat-I">Sprint 10 • Track 2 Aislado</span>
+              <span id="badgeFuenteDatos" class="badge estado-En-Revision"
+                >Cargando modo...</span
+              >
+            </div>
+            <h1 id="demoTitle">
+              Banco de Pruebas: Paleta de Comandos Ultrarrápida (Ctrl + K)
+            </h1>
+            <p class="card-subtitle">
+              Valide búsqueda instantánea, prefijos avanzados, caché TTL (60 s),
+              control RBAC por rol, resistencia anti-XSS y accesibilidad WCAG
+              2.1 AA/AAA antes del ensamblaje final.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            class="btn btn-primary"
+            data-command-palette-trigger
+          >
+            Abrir Paleta (Ctrl + K)
+          </button>
+        </div>
+
+        <hr class="divider-soft" />
+
+        <div class="toolbar-actions" style="justify-content: space-between">
+          <div>
+            <strong style="font-size: 0.86rem; color: var(--primary)"
+              >Perfil Activo para Pruebas RBAC:</strong
+            >
+            <p id="textoPerfilActivo" class="card-subtitle"></p>
+          </div>
+
+          <div
+            class="demo-role-pills"
+            role="group"
+            aria-label="Selector de modo de sesión y rol RBAC"
+          >
+            <button
+              type="button"
+              id="btnModoReal"
+              class="btn btn-secondary btn-sm demo-role-btn"
+              data-demo-mode="real"
+            >
+              Sesión Real (API)
+            </button>
+            <button
+              type="button"
+              id="btnRolSolicitante"
+              class="btn btn-secondary btn-sm demo-role-btn"
+              data-demo-mode="sim-solicitante"
+            >
+              Simular Solicitante
+            </button>
+            <button
+              type="button"
+              id="btnRolEvaluador"
+              class="btn btn-secondary btn-sm demo-role-btn"
+              data-demo-mode="sim-evaluador"
+            >
+              Simular Evaluador
+            </button>
+            <button
+              type="button"
+              id="btnRolAdmin"
+              class="btn btn-secondary btn-sm demo-role-btn"
+              data-demo-mode="sim-admin"
+            >
+              Simular Admin
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Escenarios de Prueba Directa -->
+      <section class="card" data-reveal aria-labelledby="tituloEscenarios">
+        <div class="card-header">
+          <div>
+            <h2 id="tituloEscenarios">
+              Escenarios de Verificación en 1 Clic (API Pública y Prefijos)
+            </h2>
+            <p class="card-subtitle">
+              Ejecute cada caso para comprobar el comportamiento de
+              <code class="demo-code-chip"
+                >window.MiAmbienteCommandPalette</code
+              >
+            </p>
+          </div>
+          <div class="toolbar-actions">
+            <button
+              type="button"
+              id="btnSimularTogglePendientes"
+              class="btn btn-secondary btn-sm"
+              style="display: none"
+              aria-pressed="false"
+            >
+              Bandeja Pendientes Demo
+            </button>
+            <button
+              type="button"
+              id="btnAuditarA11y"
+              class="btn btn-secondary btn-sm"
+            >
+              Ejecutar runAudit() WCAG
+            </button>
+          </div>
+        </div>
+
+        <div class="demo-shortcuts-grid">
+          <div class="demo-shortcut-card">
+            <strong>1. Búsqueda por ID exacto</strong>
+            <span
+              >Abre la paleta con el prefijo
+              <code class="demo-code-chip">#13</code> para saltar directo al
+              expediente.</span
+            >
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              data-open-query="#13"
+            >
+              Probar #13
+            </button>
+          </div>
+
+          <div class="demo-shortcut-card">
+            <strong>2. Filtro por Categoría Ambiental</strong>
+            <span
+              >Filtra expedientes de alto impacto usando
+              <code class="demo-code-chip">cat:III</code>.</span
+            >
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              data-open-query="cat:III"
+            >
+              Probar cat:III
+            </button>
+          </div>
+
+          <div class="demo-shortcut-card">
+            <strong>3. Filtro por Estado</strong>
+            <span
+              >Encuentra expedientes en subsanación con
+              <code class="demo-code-chip">estado:obs</code>.</span
+            >
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              data-open-query="estado:obs"
+            >
+              Probar estado:obs
+            </button>
+          </div>
+
+          <div class="demo-shortcut-card">
+            <strong>4. Solo Acciones Rápidas</strong>
+            <span
+              >Usa el prefijo <code class="demo-code-chip">&gt;</code> para
+              listar únicamente comandos operativos.</span
+            >
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              data-open-query=">"
+            >
+              Probar &gt; Acciones
+            </button>
+          </div>
+
+          <div class="demo-shortcut-card">
+            <strong>5. Extensibilidad (registerCommand)</strong>
+            <span
+              >Registra o revoca un comando dinámico simulando el futuro módulo
+              de Mapa SINAP (Track 1).</span
+            >
+            <button
+              type="button"
+              id="btnToggleCustomCmd"
+              class="btn btn-primary btn-sm"
+            >
+              Registrar Comando Mapa SINAP
+            </button>
+          </div>
+
+          <div class="demo-shortcut-card">
+            <strong>6. Prueba Anti-XSS (escapeHtml)</strong>
+            <span
+              >Inyecta un expediente simulado con etiqueta
+              <code class="demo-code-chip">&lt;img onerror=...&gt;</code> y
+              busca "XSS".</span
+            >
+            <button
+              type="button"
+              id="btnProbarXss"
+              class="btn btn-warning btn-sm"
+            >
+              Probar Escape XSS
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <div class="grid-2">
+        <!-- Registro en Vivo de Eventos e Interacciones -->
+        <section class="card" data-reveal aria-labelledby="tituloEventos">
+          <div class="card-header">
+            <div>
+              <h3 id="tituloEventos">Bitácora de Eventos del Sandbox</h3>
+              <p class="card-subtitle">
+                En modo simulado, la navegación se intercepta aquí para probar
+                sin salir de la página
+              </p>
+            </div>
+            <div class="toolbar-actions">
+              <button
+                type="button"
+                id="btnRefrescarIndiceDemo"
+                class="btn btn-secondary btn-sm"
+              >
+                refreshIndex()
+              </button>
+              <button
+                type="button"
+                id="btnLimpiarLog"
+                class="btn btn-secondary btn-sm"
+              >
+                Limpiar
+              </button>
+            </div>
+          </div>
+
+          <ul
+            id="demoEventLog"
+            class="demo-log-list"
+            aria-live="polite"
+            aria-label="Historial de eventos ejecutados en el sandbox"
+          ></ul>
+        </section>
+
+        <!-- Checklist Manual de Aceptación QA -->
+        <section class="card" data-reveal aria-labelledby="tituloChecklistQa">
+          <div class="card-header">
+            <div>
+              <h3 id="tituloChecklistQa">
+                Checklist de Validación QA (Track 2)
+              </h3>
+              <p class="card-subtitle">
+                Verificaciones recomendadas antes de cerrar la rama
+                <code class="demo-code-chip">feature/s10-command-palette</code>
+              </p>
+            </div>
+          </div>
+
+          <ol class="demo-checklist">
+            <li>
+              Presionar <kbd class="cmd-kbd">Ctrl</kbd> +
+              <kbd class="cmd-kbd">K</kbd> (o <kbd class="cmd-kbd">Cmd</kbd> +
+              <kbd class="cmd-kbd">K</kbd>) y confirmar que no abre la barra de
+              búsqueda del navegador y enfoca el campo de la paleta.
+            </li>
+            <li>
+              Navegar resultados con <kbd class="cmd-kbd">↑</kbd> /
+              <kbd class="cmd-kbd">↓</kbd>, verificar el desplazamiento suave y
+              comprobar que <kbd class="cmd-kbd">Tab</kbd> permanece atrapado
+              dentro del modal (<em>Focus Trap</em>).
+            </li>
+            <li>
+              Pulsar <kbd class="cmd-kbd">Esc</kbd> y confirmar que el foco
+              vuelve exactamente al botón previo.
+            </li>
+            <li>
+              Alternar entre <strong>Simular Solicitante</strong> y
+              <strong>Simular Evaluador</strong>: comprobar que
+              <em>Bandeja de Pendientes (HU-13)</em> solo aparece en Evaluador /
+              Admin y que el historial de recientes se reinicia al cambiar de
+              usuario.
+            </li>
+            <li>
+              Probar búsqueda sin tildes (ej.
+              <code class="demo-code-chip">cocle</code> o
+              <code class="demo-code-chip">revision</code>), Modo Oscuro y botón
+              <strong>AAA</strong> de Alto Contraste.
+            </li>
+          </ol>
+
+          <div
+            id="alertaDemoA11y"
+            class="alert"
+            role="status"
+            aria-live="polite"
+            style="margin-top: 0.9rem; margin-bottom: 0"
+          ></div>
+        </section>
+      </div>
+    </main>
+
+    <script src="js/ui.js"></script>
+    <script src="js/a11y-enhancer.js"></script>
+    <script src="js/command-palette.js"></script>
+    <script>
+      document.addEventListener("DOMContentLoaded", () => {
+        const UI = window.MiAmbienteUI;
+        const Palette = window.MiAmbienteCommandPalette;
+        const A11y = window.MiAmbienteA11y || null;
+
+        const demoNavUsuario = document.getElementById("demoNavUsuario");
+        const demoNavRol = document.getElementById("demoNavRol");
+        const badgeFuenteDatos = document.getElementById("badgeFuenteDatos");
+        const textoPerfilActivo = document.getElementById("textoPerfilActivo");
+        const demoEventLog = document.getElementById("demoEventLog");
+        const btnToggleCustomCmd =
+          document.getElementById("btnToggleCustomCmd");
+        const btnProbarXss = document.getElementById("btnProbarXss");
+        const btnRefrescarIndiceDemo = document.getElementById(
+          "btnRefrescarIndiceDemo",
+        );
+        const btnLimpiarLog = document.getElementById("btnLimpiarLog");
+        const btnAuditarA11y = document.getElementById("btnAuditarA11y");
+        const roleButtons = Array.from(
+          document.querySelectorAll("[data-demo-mode]"),
+        );
+
+        const SIMULATED_PROFILES = {
+          "sim-solicitante": {
+            token: "demo-token-solicitante",
+            usuario: {
+              id: 901,
+              nombre: "Ing. Ana Morales (Demo)",
+              email: "ana.morales@promotor.pa",
+              rol: "solicitante",
+            },
+          },
+          "sim-evaluador": {
+            token: "demo-token-evaluador",
+            usuario: {
+              id: 902,
+              nombre: "Lic. Roberto Quintero (Demo)",
+              email: "r.quintero@miambiente.gob.pa",
+              rol: "evaluador",
+            },
+          },
+          "sim-admin": {
+            token: "demo-token-admin",
+            usuario: {
+              id: 903,
+              nombre: "Adm. Sofía Herrera (Demo)",
+              email: "admin@miambiente.gob.pa",
+              rol: "admin",
+            },
+          },
+        };
+
+        const BASE_MOCK_EXPEDIENTES = [
+          {
+            id: 13,
+            usuario_id: 901,
+            nombre_proyecto: "Parque Solar Fotovoltaico Coclé",
+            sector: "Energía e Hidrocarburos",
+            ubicacion: "Coclé, Penonomé, Río Grande",
+            estado: "En Revisión",
+            categoria_ambiental: "Categoría II",
+            puntaje_impacto: 44,
+            solicitante_nombre: "Ing. Ana Morales (Demo)",
+          },
+          {
+            id: 14,
+            usuario_id: 901,
+            nombre_proyecto: "Planta de Tratamiento de Aguas Residuales Azuero",
+            sector: "Saneamiento y Gestión de Residuos",
+            ubicacion: "Herrera, Chitré, Monagrillo",
+            estado: "Con Observaciones",
+            categoria_ambiental: "Categoría II",
+            puntaje_impacto: 52,
+            solicitante_nombre: "Ing. Ana Morales (Demo)",
+          },
+          {
+            id: 18,
+            usuario_id: 999,
+            nombre_proyecto: "Corredor Logístico Portuario Colón Norte",
+            sector: "Infraestructura y Construcción",
+            ubicacion: "Colón, Cristóbal, Zona Costera",
+            estado: "Con Observaciones",
+            categoria_ambiental: "Categoría III",
+            puntaje_impacto: 86,
+            solicitante_nombre: "Consorcio Atlántico S.A.",
+          },
+          {
+            id: 21,
+            usuario_id: 998,
+            nombre_proyecto: "Reforestación y Vivero Comunitario Darién",
+            sector: "Agroindustria y Forestal",
+            ubicacion: "Darién, Metetí",
+            estado: "Aprobada",
+            categoria_ambiental: "Categoría I",
+            puntaje_impacto: 14,
+            solicitante_nombre: "Cooperativa Verde del Este",
+          },
+          {
+            id: 24,
+            usuario_id: 997,
+            nombre_proyecto: "Ampliación Marina Turística Bocas del Toro",
+            sector: "Turismo y Desarrollo Costero",
+            ubicacion: "Bocas del Toro, Isla Colón",
+            estado: "Enviada",
+            categoria_ambiental: "Categoría III",
+            puntaje_impacto: 91,
+            solicitante_nombre: "Inversiones Caribeñas S.A.",
+          },
+          {
+            id: 27,
+            usuario_id: 996,
+            nombre_proyecto: "Estación de Transferencia San Miguelito",
+            sector: "Saneamiento y Gestión de Residuos",
+            ubicacion: "Panamá, San Miguelito",
+            estado: "Rechazada",
+            categoria_ambiental: "Pendiente",
+            puntaje_impacto: null,
+            solicitante_nombre: "Servicios Metropolitanos",
+          },
+        ];
+
+        let mockExpedientes = BASE_MOCK_EXPEDIENTES.slice();
+        let activeMode = "sim-evaluador";
+        let unregisterCustomCmd = null;
+        let xssInjected = false;
+
+        function appendLog(mensaje, tipo = "info") {
+          const item = document.createElement("li");
+          item.className = "demo-log-item";
+          const hora = new Date().toLocaleTimeString("es-PA", {
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+          });
+          const badgeClass =
+            tipo === "success"
+              ? "badge estado-Aprobada"
+              : tipo === "warning"
+                ? "badge estado-Con-Observaciones"
+                : "badge estado-Enviada";
+
+          item.innerHTML = `
+            <div>
+              <span class="${badgeClass}" style="margin-right: 0.4rem">${UI.escapeHtml(tipo.toUpperCase())}</span>
+              <span>${UI.escapeHtml(mensaje)}</span>
+            </div>
+            <span class="demo-log-time">${UI.escapeHtml(hora)}</span>
+          `;
+
+          demoEventLog.insertBefore(item, demoEventLog.firstChild);
+          while (demoEventLog.children.length > 25) {
+            demoEventLog.removeChild(demoEventLog.lastChild);
+          }
+        }
+
+        function setMode(mode) {
+          const realSession = UI.getSession();
+
+          if (mode === "real" && !realSession) {
+            UI.showToast(
+              "No hay sesión real activa en localStorage. Inicie sesión en login.html o use el simulador RBAC.",
+              "warning",
+              4200,
+            );
+            appendLog(
+              "Sesión real no encontrada; permaneciendo en modo simulador.",
+              "warning",
+            );
+            return;
+          }
+
+          activeMode = mode;
+
+          roleButtons.forEach((btn) => {
+            const selected = btn.dataset.demoMode === mode;
+            btn.classList.toggle("is-selected", selected);
+            btn.setAttribute("aria-pressed", String(selected));
+          });
+
+          if (mode === "real") {
+            Palette.configure({
+              sessionProvider: null,
+              dataProvider: null,
+              onNavigate: null,
+            });
+            demoNavUsuario.textContent =
+              realSession.usuario.nombre || "Usuario";
+            demoNavRol.textContent = realSession.usuario.rol || "solicitante";
+            badgeFuenteDatos.textContent = "API Real: GET /api/solicitudes";
+            badgeFuenteDatos.className = "badge estado-Aprobada";
+            textoPerfilActivo.textContent = `Conectado con sesión real de ${realSession.usuario.nombre} (${realSession.usuario.rol}). Los resultados provienen de MySQL vía API REST.`;
+            appendLog(
+              `Modo Sesión Real activado (${realSession.usuario.rol}).`,
+              "success",
+            );
+            return;
+          }
+
+          const profile =
+            SIMULATED_PROFILES[mode] || SIMULATED_PROFILES["sim-evaluador"];
+          Palette.configure({
+            sessionProvider: () => profile,
+            dataProvider: async (session) => {
+              // Simular latencia breve de red para apreciar el skeleton GPU
+              await new Promise((resolve) => setTimeout(resolve, 260));
+              if (session.usuario.rol === "solicitante") {
+                return mockExpedientes.filter(
+                  (s) => Number(s.usuario_id) === Number(session.usuario.id),
+                );
+              }
+              return mockExpedientes.slice();
+            },
+            onNavigate: (url) => {
+              appendLog(
+                `Navegación interceptada en sandbox → ${url}`,
+                "success",
+              );
+              UI.showToast(`Destino verificado: ${url}`, "info", 2800);
+              return true;
+            },
+          });
+
+          demoNavUsuario.textContent = profile.usuario.nombre;
+          demoNavRol.textContent = profile.usuario.rol;
+          badgeFuenteDatos.textContent = `Simulador RBAC (${profile.usuario.rol})`;
+          badgeFuenteDatos.className = "badge estado-En-Revision";
+
+          const totalVisible =
+            profile.usuario.rol === "solicitante"
+              ? mockExpedientes.filter(
+                  (s) => Number(s.usuario_id) === Number(profile.usuario.id),
+                ).length
+              : mockExpedientes.length;
+
+          textoPerfilActivo.textContent = `Perfil simulado: ${profile.usuario.nombre} (${profile.usuario.rol}) • Expedientes visibles según RBAC: ${totalVisible}.`;
+          appendLog(
+            `Perfil simulado cambiado a "${profile.usuario.rol}" (${totalVisible} expedientes visibles).`,
+            "info",
+          );
+        }
+
+        roleButtons.forEach((btn) => {
+          btn.addEventListener("click", () => setMode(btn.dataset.demoMode));
+        });
+
+        document.querySelectorAll("[data-open-query]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const q = btn.dataset.openQuery || "";
+            appendLog(`Abriendo paleta con consulta inicial "${q}"`, "info");
+            Palette.open(q);
+          });
+        });
+
+        btnToggleCustomCmd.addEventListener("click", () => {
+          if (unregisterCustomCmd) {
+            unregisterCustomCmd();
+            unregisterCustomCmd = null;
+            btnToggleCustomCmd.textContent = "Registrar Comando Mapa SINAP";
+            appendLog("Comando externo 'ext-mapa-sinap' revocado.", "warning");
+            UI.showToast("Comando dinámico eliminado de la paleta.", "info");
+            return;
+          }
+
+          unregisterCustomCmd = Palette.registerCommand({
+            id: "ext-mapa-sinap",
+            title: "Abrir Mapa Geoespacial SINAP (Extensión Track 1)",
+            subtitle:
+              "Comando dinámico registrado vía MiAmbienteCommandPalette.registerCommand()",
+            keywords: "mapa sinap leaflet geoportal coordenadas area protegida",
+            icon: "command",
+            badgeText: "Plugin",
+            badgeClass: "badge cat-I",
+            roles: ["solicitante", "evaluador", "admin"],
+            action: () => {
+              appendLog(
+                "Comando dinámico 'ext-mapa-sinap' ejecutado correctamente.",
+                "success",
+              );
+              UI.showToast(
+                "Extensión Mapa SINAP invocada desde la Paleta Ctrl+K.",
+                "success",
+              );
+            },
+          });
+
+          btnToggleCustomCmd.textContent = "Revocar Comando Mapa SINAP";
+          appendLog(
+            "Comando dinámico 'ext-mapa-sinap' registrado con registerCommand().",
+            "success",
+          );
+          Palette.open("SINAP");
+        });
+
+        btnProbarXss.addEventListener("click", () => {
+          if (activeMode === "real") {
+            setMode("sim-evaluador");
+          }
+
+          if (!xssInjected) {
+            xssInjected = true;
+            mockExpedientes.unshift({
+              id: 99,
+              usuario_id: 901,
+              nombre_proyecto:
+                'Prueba XSS <img src=x onerror="alert(1)"> & \x3Cscript>alert(2)\x3C/script>',
+              sector: 'Sector <b>"Seguro"</b>',
+              ubicacion: "Panamá Centro <svg onload=alert(3)>",
+              estado: "En Revisión",
+              categoria_ambiental: "Categoría III",
+              puntaje_impacto: 75,
+              solicitante_nombre: "Promotor \x3Cscript>xss\x3C/script>",
+            });
+            Palette.refreshIndex();
+            appendLog(
+              "Expediente #99 con payload XSS inyectado en el simulador. Verifique que se muestre como texto literal.",
+              "warning",
+            );
+          }
+
+          Palette.open("XSS");
+        });
+
+        btnRefrescarIndiceDemo.addEventListener("click", async () => {
+          appendLog(
+            "Invocando MiAmbienteCommandPalette.refreshIndex()...",
+            "info",
+          );
+          await Palette.refreshIndex();
+        });
+
+        btnLimpiarLog.addEventListener("click", () => {
+          demoEventLog.innerHTML = "";
+          appendLog("Bitácora de eventos limpiada.", "info");
+        });
+
+        btnAuditarA11y.addEventListener("click", () => {
+          if (!A11y || typeof A11y.runAudit !== "function") {
+            UI.showAlert(
+              "alertaDemoA11y",
+              "MiAmbienteA11y no está cargado en esta vista.",
+              "warning",
+            );
+            return;
+          }
+          const reporte = A11y.runAudit();
+          console.table(reporte.checks);
+          UI.showAlert(
+            "alertaDemoA11y",
+            `Auditoría WCAG 2.1 completada: ${reporte.aprobados}/${reporte.total} criterios en PASS (${reporte.puntajePorcentaje}%). Revise la tabla detallada en DevTools.`,
+            reporte.aprobados === reporte.total ? "success" : "warning",
+          );
+          appendLog(
+            `runAudit() ejecutado: ${reporte.aprobados}/${reporte.total} PASS.`,
+            reporte.aprobados === reporte.total ? "success" : "warning",
+          );
+        });
+
+        // Inicialización automática: usa sesión real si existe, o simulador evaluador si no hay sesión
+        if (UI.getSession()) {
+          setMode("real");
+        } else {
+          setMode("sim-evaluador");
+        }
+      });
+    </script>
+  </body>
+</html>
